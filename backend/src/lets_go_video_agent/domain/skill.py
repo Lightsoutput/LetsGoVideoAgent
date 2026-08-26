@@ -35,6 +35,9 @@ class SkillCategoryProfile(DomainModel):
     common_formats: list[str] = Field(default_factory=list, max_length=12)
     typical_content: list[str] = Field(default_factory=list, max_length=20)
     narrative_patterns: list[str] = Field(default_factory=list, max_length=20)
+    title_patterns: list[str] = Field(default_factory=list, max_length=16)
+    recurring_characters: list[str] = Field(default_factory=list, max_length=16)
+    character_relationships: list[str] = Field(default_factory=list, max_length=16)
     visual_language: list[str] = Field(default_factory=list, max_length=20)
     audience_expectations: list[str] = Field(default_factory=list, max_length=12)
     stable_signals: list[str] = Field(default_factory=list, max_length=20)
@@ -133,11 +136,7 @@ class SkillContent(DomainModel):
             f"反复出现的视觉手法：{'；'.join(self.category_essence.recurring_devices)}",
             f"常见视觉语言：{'；'.join(self.category_profile.visual_language)}",
             f"视觉关注：{'；'.join(self.visual_focus)}",
-            *(
-                [f"类别视觉规则：{'；'.join(targets[0].instructions)}"]
-                if targets
-                else []
-            ),
+            *([f"类别视觉规则：{'；'.join(targets[0].instructions)}"] if targets else []),
         ]
         return "\n".join(item for item in sections if not item.endswith("："))[:4_000]
 
@@ -166,6 +165,9 @@ class SkillContent(DomainModel):
             f"类别画像：{self.category_profile.style_summary}",
             f"常见形式：{'；'.join(self.category_profile.common_formats)}",
             f"叙事规律：{'；'.join(self.category_profile.narrative_patterns)}",
+            f"标题规律：{'；'.join(self.category_profile.title_patterns)}",
+            f"固定人物：{'、'.join(self.category_profile.recurring_characters)}",
+            f"人物关系：{'；'.join(self.category_profile.character_relationships)}",
             f"适用类型：{'、'.join(self.applicable_video_types)}",
             f"分析目标：{'；'.join(self.objectives)}",
             f"分段线索：{'；'.join(self.segmentation_hints)}",

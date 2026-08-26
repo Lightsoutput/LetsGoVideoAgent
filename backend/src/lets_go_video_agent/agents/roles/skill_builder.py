@@ -199,9 +199,7 @@ class SkillBuilderAgent:
         retained_evidence = []
         for item in stable.evidence:
             supporting = [
-                video_id
-                for video_id in item.supporting_video_ids
-                if str(video_id) in overlap
+                video_id for video_id in item.supporting_video_ids if str(video_id) in overlap
             ]
             if supporting:
                 retained_evidence.append(
@@ -406,24 +404,77 @@ class SkillBuilderAgent:
         lowered = text.lower()
         keywords = {
             "visual_signature": (
-                "画面", "视觉", "镜头", "构图", "背景", "色彩", "界面", "布局",
-                "特写", "字幕", "visual", "camera", "layout", "color",
+                "画面",
+                "视觉",
+                "镜头",
+                "构图",
+                "背景",
+                "色彩",
+                "界面",
+                "布局",
+                "特写",
+                "字幕",
+                "visual",
+                "camera",
+                "layout",
+                "color",
             ),
             "narration_copywriting": (
-                "口播", "文案", "语气", "句法", "第一人称", "旁白", "措辞", "台词",
-                "narration", "copywriting", "tone", "wording",
+                "口播",
+                "文案",
+                "语气",
+                "句法",
+                "第一人称",
+                "旁白",
+                "措辞",
+                "台词",
+                "narration",
+                "copywriting",
+                "tone",
+                "wording",
             ),
             "pacing_editing": (
-                "节奏", "剪辑", "转场", "时长", "快切", "章节", "段落",
-                "pacing", "editing", "transition", "duration",
+                "节奏",
+                "剪辑",
+                "转场",
+                "时长",
+                "快切",
+                "章节",
+                "段落",
+                "pacing",
+                "editing",
+                "transition",
+                "duration",
             ),
             "storytelling_engine": (
-                "叙事", "故事", "冲突", "反转", "铺垫", "悬念", "因果", "推进", "结局",
-                "story", "narrative", "conflict", "reversal",
+                "叙事",
+                "故事",
+                "冲突",
+                "反转",
+                "铺垫",
+                "悬念",
+                "因果",
+                "推进",
+                "结局",
+                "story",
+                "narrative",
+                "conflict",
+                "reversal",
             ),
             "content_core": (
-                "内容", "主题", "核心", "人物", "角色", "关系", "事件", "观点", "知识",
-                "content", "theme", "character", "topic",
+                "内容",
+                "主题",
+                "核心",
+                "人物",
+                "角色",
+                "关系",
+                "事件",
+                "观点",
+                "知识",
+                "content",
+                "theme",
+                "character",
+                "topic",
             ),
         }
         scores = {
@@ -446,6 +497,9 @@ class SkillBuilderAgent:
             "common_formats": 12,
             "typical_content": 20,
             "narrative_patterns": 20,
+            "title_patterns": 16,
+            "recurring_characters": 16,
+            "character_relationships": 16,
             "visual_language": 20,
             "audience_expectations": 12,
             "stable_signals": 20,
@@ -464,6 +518,8 @@ class SkillBuilderAgent:
             "‘理解上下文’等通用套话。必须回答：内容精髓是什么；固定人物/关系与事件母题是什么；"
             "画面实际由哪些素材、布局、镜头或视觉符号构成；口播的视角、语气、句法、铺垫与包袱"
             "是什么；冲突如何升级和反转；剪辑节奏与段落功能是什么；观众为什么愿意看。"
+            "还必须比较样本标题，总结标题长度、系列前缀、人物命名、冲突/悬念/结果表达规律；"
+            "识别跨样本反复出现的人物真名、称呼和关系，不能只保留‘朋友’‘主角’等泛称。"
             "输出仅包含 display_name、description、generation_basis、category_essence、"
             "category_profile。category_essence 必须含 extraction_status='sample-derived'、"
             "one_sentence_essence、content_core、visual_signature、narration_copywriting、"
@@ -473,7 +529,8 @@ class SkillBuilderAgent:
             "原样取自输入，跨样本规律尽量至少两个 ID 支持。evidence 最多 5 条、每条最多 2 个"
             "observations；其他列表控制在 3 到 6 条，每条不超过"
             "180 字。category_profile 含 category_name、style_summary、common_formats、"
-            "typical_content、narrative_patterns、visual_language、audience_expectations、"
+            "typical_content、narrative_patterns、title_patterns、recurring_characters、"
+            "character_relationships、visual_language、audience_expectations、"
             "stable_signals、variable_signals。证据不足的维度写 confidence_notes，不得编造。"
             "字段名必须完全使用以上英文 snake_case，不要翻译字段名，也不要自创近义字段。"
         )
@@ -598,7 +655,8 @@ class SkillBuilderAgent:
             "one_sentence_essence、content_core、visual_signature、narration_copywriting、"
             "storytelling_engine、pacing_editing、recurring_devices、viewer_value、evidence、"
             "confidence_notes），category_profile（含类别名、风格、常见形式、典型内容、"
-            "叙事模式、视觉语言、受众期待、稳定信号、可变信号）、runtime_targets（vision 与"
+            "叙事模式、标题规律、固定人物、人物关系、视觉语言、受众期待、稳定信号、可变信号）、"
+            "runtime_targets（vision 与"
             "reasoning 两组，明确 provider、model、应用阶段和注入指令）、default_questions、"
             "output_templates、applicable_video_types、objectives、"
             "terminology、segmentation_hints、visual_focus、qa_strategy、output_requirements、"
@@ -695,6 +753,13 @@ class SkillBuilderAgent:
                     "先识别视频的真实组织方式，再按问题、步骤、事件或观点推进分段",
                     "章节边界需要语音主题与画面语义至少一项发生持续变化",
                 ],
+                title_patterns=[
+                    "保留样本中稳定的系列或人物前缀，再用具体事件冲突制造点击理由",
+                    "标题点出关键人物和异常行为，但保留结果或反转作为悬念",
+                    *[f"样本标题结构参考：{sample.title[:80]}" for sample in samples[:3]],
+                ][:16],
+                recurring_characters=[],
+                character_relationships=[],
                 visual_language=[
                     "画面中的主体、动作、界面状态和空间关系用于解释叙事推进",
                     "字幕与 OCR 是可见证据，但不能替代对整个画面意义的判断",

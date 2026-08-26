@@ -1,8 +1,8 @@
 # LetsGoVideoAgent 维护与版本路线
 
-> 文档状态：2026-08-13 更新
-> 当前产品基线：v1.0 功能基本完成，进入 v1.1 规划与开发
-> 代码包内部版本仍为 `0.1.0`，发布 v1.1 前应统一调整前后端版本号。
+> 文档状态：2026-08-20 更新
+> 当前产品基线：v1.0 功能完成，v1.1 Script Studio 首个端到端闭环完成
+> 前后端代码包版本已统一为 `1.1.0`；当前发布范围以本文“已完成/待办”标记为准。
 
 ## 1. 文档用途
 
@@ -62,8 +62,8 @@ LetsGoVideoAgent/
 │  ├─ src/lets_go_video_agent/
 │  │  ├─ agents/          Agent 注册表、LangGraph、角色、Harness、工具
 │  │  ├─ api/             FastAPI 路由、请求/响应 Schema
-│  │  ├─ application/     视频、问答、Skill、垂类项目等应用服务
-│  │  ├─ domain/          视频、时间轴、语义、Trace、成本、Skill 领域模型
+│  │  ├─ application/     视频、问答、Skill、垂类项目、脚本等应用服务
+│  │  ├─ domain/          视频、时间轴、语义、Trace、成本、Skill、Script 领域模型
 │  │  ├─ infrastructure/  MySQL、模型、搜索、成本等适配器
 │  │  ├─ media/           yt-dlp、ASR、OCR、抽帧、处理流水线
 │  │  ├─ mcp/             SearXNG Search MCP Server
@@ -158,8 +158,11 @@ LetsGoVideoAgent/
 | A10 | 小证 / Evidence Verifier | 时间、引用、覆盖度核验 | 确定性验证器 |
 | A11 | 小搜 / Web Research | 显式联网研究 | SearXNG MCP |
 | A12 | 小修 / Recovery | 处理失败和重试状态 | 恢复规则/工作流 |
+| A13 | 小纲 / Script Brief Planner | 创意简述、结构提案，以及按逐段/整体批注重写提纲 | DeepSeek 结构化输出 + 确定性降级 |
+| A14 | 小写 / Script Writer | 按提纲章节生成多个镜头、自然角色对白、屏幕文字与画面建议 | DeepSeek + Skill 运行时上下文 + 确定性降级 |
+| A15 | 小审 / Script Reviewer | Skill 契合、事实、对白密度、镜头时间连续性、原创性和可拍摄性 | 确定性量表；后续加入 Judge/搜索 |
 
-Agent 并不等于一次 LLM 调用。A01/A02/A03/A10/A12 主要是确定性工具或算法角色；A05/A07/A08/A09 才更依赖模型推理。只有职责可独立观察、测试和失败恢复的模块才应被定义为 Agent。
+Agent 并不等于一次 LLM 调用。A01/A02/A03/A10/A12/A15 主要是确定性工具、算法或验证角色；A05/A07/A08/A09/A13/A14 更依赖模型推理。只有职责可独立观察、测试和失败恢复的模块才应被定义为 Agent。
 
 ### 5.2 当前不是经典 ReAct
 
@@ -209,7 +212,7 @@ v1.1 可以增加**受控 ReAct 子图**，但只用于开放性问题或复杂�
 | 媒体 | yt-dlp、PyAV、imageio-ffmpeg | 已用；下载、探测、解码、抽帧 |
 | 搜索/MCP | SearXNG + Python MCP SDK | 已用；免费联网补充和术语核验 |
 | 数据库 | SQLAlchemy Async、aiomysql、MySQL、Alembic | Repository/迁移已实现；开发默认仍可使用本地内存目录 |
-| 脚本生成（v1.1） | Pydantic Script Schema + LangGraph + DeepSeek + 可选 Qwen3-VL | 规划；基于已发布 Skill 的结构提案、写作、审校和版本化 |
+| 脚本生成（v1.1） | Pydantic Script Schema + A13–A15 有界工作流 + DeepSeek | MVP 已用；结构提案、写作、规则审校、版本化、Trace、Markdown/JSON 导出 |
 | 成本/Trace | 自研 UsageEvent/TraceEvent、JSONL 兼容账本 | 已用；OpenTelemetry/Langfuse 依赖已预留但不是默认权威来源 |
 | 可选基础设施 | Redis、Qdrant、MinIO、Temporal | 依赖/编排已预留；**尚未全部接入主链路**，不得在介绍中称为已完成 |
 | 容器 | Docker Compose | 当前主要承载 SearXNG；应用本地开发默认由批处理后台启动 |
@@ -254,12 +257,16 @@ v1.1 可以增加**受控 ReAct 子图**，但只用于开放性问题或复杂�
 
 ### P3：基于 Skill 的 Script Studio
 
-- 用户选择一个已发布 Skill 版本，输入一句创意或粗略脚本即可创建独立脚本项目。
-- 提供面向小白的类型、平台、时长、受众、语气、结构和输出组件预设，并由 Skill 推荐默认值。
-- 分“结构提案 → 用户确认 → 完整脚本 → 评估 → 继续修改”执行，避免方向错误时浪费模型费用。
-- Script Brief Planner、Writer 和 Reviewer 必须进入统一 Agent 编号、Trace、成本和运行观测。
-- 用户可以调整候选数、修改轮次、Token/成本、联网核验和创意幅度等软限制，但不能突破 Harness 硬权限。
-- 脚本保留 v1/v2/v3、来源 Skill 版本、证据/创意标记和评估报告，并支持 Markdown/JSON/字幕/分镜导出。
+- [x] 用户选择一个已发布 Skill 版本，输入一句创意或粗略脚本即可创建独立脚本项目。
+- [ ] 提供由 Skill 动态推荐的小白预设；当前已有平台、时长、受众和创意幅度通用预设。
+- [x] 分“结构提案 → 用户确认 → 完整脚本 → 评估 → 继续修改”执行，避免方向错误时浪费模型费用。
+- [x] 新建阶段只收集项目名与创意；提纲生成后自动给出 Skill 标题参考，并支持独立保存 `video_title`。
+- [x] 提纲支持直接改写、增删排序和批注；A13 可按建议重写，且与手工保存、确认成稿三个动作分离。
+- [x] A14 将章节与镜头分层，每章生成多个连续镜头；A15 按真实对白字数和镜头时间关系审校。
+- [x] Script Brief Planner、Writer 和 Reviewer 使用 A13–A15 统一身份，并进入 Trace 与三栏运行观测。
+- [x] Token/成本软限制与系统硬上限取交集并持久化最终值；候选数、联网事实核验仍待接入。
+- [x] 脚本保留 v1/v2/v3、来源 Skill 版本、创意/来源标记和评估报告，支持 Markdown/JSON 导出。
+- [ ] 补齐字幕、独立分镜表导出、相似度检测、LLM Judge 和 Search MCP 事实核验。
 
 ### P4：受控 ReAct 与更强 Agentic RAG
 
@@ -333,6 +340,7 @@ backend\.venv\Scripts\python.exe scripts\export-openapi.py
 - `questions`：全局/范围/时刻/当前帧问答；
 - `skills`：生成、读取、修改、发布、绑定、回滚、单删和批量删除；
 - `skill-projects`：垂类项目、批量样本、重试和关联 Skill；
+- `scripts`：脚本项目、标题保存、结构提案/A13 修订、版本化生成、评估与导出；
 - `observability`：Trace、成本、Harness、模型路由和 MCP 健康；
 - `health`：存活和依赖状态。
 
@@ -342,6 +350,8 @@ backend\.venv\Scripts\python.exe scripts\export-openapi.py
 
 - 开发态可使用 InMemoryStore + `data/catalog/`/`data/skills/catalog.json`，适合个人演示与快速恢复。
 - MySQL 是生产化目标权威源；Schema 变更必须新增 Alembic migration，不能只修改 ORM。
+- Script Studio 使用 `script_projects` 与 `script_drafts`，迁移为 `20260814_0005`；开发态同步持久化到 Skill 目录快照。
+- 被脚本项目锁定的 Skill 不允许删除；先经二次确认删除对应脚本项目，才能清理 Skill，以保证历史脚本可复现。
 - 大视频、音频和截图保存在 `videos/`、`data/` 或对象存储，MySQL 只存元数据与引用。
 - Redis、Qdrant、MinIO、Temporal 目前是可选/预留能力，接入主链路前必须补健康检查、降级和数据权威性说明。
 - Prompt、模型输出、缓存和 Skill Schema 发生不兼容变更时必须增加版本字段或迁移脚本，禁止静默复用旧缓存。
@@ -361,6 +371,35 @@ start-all.cmd -CheckOnly
 ```
 
 批处理只在用户主动运行时启动服务，不注册开机项或无限 watchdog。搜索服务已经可用时不会重复启动 Docker；后端使用单一后台 Uvicorn 进程，不在批处理中启用 Windows 不稳定的 `--reload`。
+
+后端不能只以 `/health/live` 或版本字符串判活：旧进程可能仍报告 `1.1.0`，但实际加载了过期的 Pydantic Schema。`Test-Backend` 同时核验 OpenAPI 中标题建议请求的 `project_id`、响应的 `references` 和提纲重写路由；若 8000 确认为本项目 API 但契约过期，一键启动会结束该精确监听 PID，再用 `backend\.venv` 隐藏启动当前代码。监听 PID 使用无需管理员权限的 `netstat -ano` 获取，避免 `Get-NetTCPConnection` 在普通 PowerShell 中“拒绝访问”。脚本项目和草稿实时保存于 `data/skills/catalog.json`，因此该修复重启不会清空 Script Studio 工作区。
+
+启动判活必须使用应用层信号，而不是只检查端口：SearXNG 检查 `/healthz`；A11 Search MCP 通过 MCP SDK 完成 `initialize`、`search_health` 工具调用和下游 SearXNG 检查。8090 被其他程序占用时启动会明确失败，不能把“TCP 可连接”误报为 Agent 搜索工具可用。Docker CLI 瞬时不可用但现有 SearXNG 健康时标记为 `not_required`，不会因此中断 MCP 修复。
+
+Windows Search MCP 子进程必须使用 `.venv\Scripts\pythonw.exe`，并且不得与 `DETACHED_PROCESS` 组合使用 `CREATE_NO_WINDOW`；前者会让后者失效并产生标题为 Python 路径的空白 `conhost.exe` 窗口。`var/run/search-mcp-start.lock` 只在启动临界区持有，用于串行化重复点击，不是常驻 watchdog。
+
+前端判活同时检查首页和首页引用的全部 `/_next/static/` CSS/JS；仅首页返回 200 不代表页面可用。开发服务器写入 `frontend/.next-dev/`，生产构建写入 `frontend/.next/`，禁止二者共用输出目录。若 3000 上是本项目遗留且静态资源不健康的 Next.js 进程，一键启动会结束该进程并启动新的开发服务器；非项目进程不会自动结束。
+
+搜索启动排障：
+
+```powershell
+# 完整服务只读检查
+cmd /d /c start-all.cmd -CheckOnly
+
+# 分层检查 Docker -> SearXNG -> MCP（不启动、不发真实检索请求）
+backend\.venv\Scripts\python.exe scripts\ensure-search-stack.py --check-only --skip-real-search
+
+# 只检查 A11 Search MCP 协议与下游
+backend\.venv\Scripts\python.exe scripts\check-search-mcp.py
+
+# 8090 协议失败时确认占用者；核对命令行后再决定是否结束进程
+Get-NetTCPConnection -State Listen -LocalPort 8090 |
+    Select-Object LocalAddress, LocalPort, OwningProcess
+Get-CimInstance Win32_Process -Filter "ProcessId=<OwningProcess>" |
+    Select-Object ProcessId, ParentProcessId, ExecutablePath, CommandLine
+```
+
+相关日志集中在 `var/logs/search-mcp/`：`startup.out.log` 是分层 JSON 结果，`startup.err.log` 是启动器错误，`probe.*.log` 是协议探针，`server.*.log` 是 MCP Server 运行日志。出现空白 Python 窗口时先保留上述日志和进程树；不要仅凭窗口标题结束未知进程。
 
 ### 11.2 基础检查
 
@@ -401,6 +440,26 @@ node frontend\node_modules\eslint\bin\eslint.js frontend
 - 外网受限时通过 `OUTBOUND_HTTP_PROXY` 设置统一出站代理，本地 SearXNG/MCP 地址不走代理。
 - 排查顺序：端口 → `/health/live` → 模型 `/v1/models` → 单帧 VLM → DeepSeek JSON → Search MCP → 浏览器请求。
 
+### 11.5 前端主题与界面维护
+
+- 全局主题由 `<html data-theme="dark|light">` 控制，用户选择保存在浏览器 `localStorage` 的 `lgva-theme`；没有历史选择时跟随系统配色。`layout.tsx` 中的首屏脚本必须保留，避免刷新时先闪现错误主题。
+- 颜色、边框、阴影和表面层级统一使用 `globals.css` 顶部的语义变量；新增组件不得直接复制一套仅适用于暗色或亮色的颜色。白天模式中只有视频画布、字幕遮罩和模态遮罩允许保留暗色，时间轴、表单、详情卡、状态机与 Trace 等操作/数据表面必须使用亮色层级。修改变量后至少检查视频、脚本、Skill、运行观测四个工作区。
+- 主要操作统一使用浅绿色表面、深绿色文字和清晰边框；禁止深绿底配黑字，也不要再用蓝色大色块制造第二套强调色。Logo、时间轴范围控件、播放指示线和表单选中态使用同一浅绿语义。状态机连线和标签必须通过 `--machine-edge-*` 变量适配主题，流程标签需保留足够内边距以完整显示中文。
+- Script Studio 的 `title` 是内部项目名，`video_title` 是面向观众的标题，保存时不得互相覆盖。提纲使用独立产物（新数据内部版本号为 `0`，UI 只显示“提纲”），成稿从“脚本 1”开始；旧数据的提纲版本号允许继续读取，但 UI 不显示其内部编号。
+- 提纲的逐段 `user_note` 和 `overall_note` 必须先由 A13 的修订动作消费；它们是生成约束，禁止作为台词原样传给 A14。手工保存提纲、A13 应用建议、确认生成成稿是三个独立操作。成稿段落保存角色对白、画面、景别、运镜、时间与 `outline_section_index`。删除默认调用单产物接口，只有明确的项目管理动作才允许调用整项目删除。
+- A14 的模型输出与确定性降级必须遵守同一对白契约：非空对白行使用“已知角色名：自然说话内容”，不得包含“围绕……”“按某种表达方式”“本版按修改意见处理”等元描述。模型输出过短、包含指令或镜头不足时，应拒绝该结果并走安全降级，不能把 Prompt 或批注展示给用户。
+- 标题建议接口必须把 Skill 样本的原视频标题以 `references` 原样返回，前端与 `items` 建议分区展示；建议需要参考系列前缀、分隔符、结尾标点和标题长度，不能只套通用“结果越来越离谱”模板。存在当前脚本项目时传 `project_id`，让建议同时读取已确认提纲。
+- UI 不展示“结构字数、字/秒、每个要点应展开多少字”等内部审校说明；提纲字段使用面向创作者的“本段内容、具体情节”，对白区也不展示 Prompt 规则。密度规则保留在 A14/A15 和评估结果中。
+- 旧脚本可能已经持久化历史错误对白。读取工作区时仅对明确命中元指令、剧本描述或批注泄漏的内容执行兼容修复，正常人工对白不得因不在 Skill 人物表中而被覆盖。
+- 提纲章节与镜头块是两层结构；`ScriptBlock.outline_section_index` 负责映射。A15 不能只比较最大 `end_seconds`，还必须用可配置语速估算口播密度，并检查索引排序、重叠、超过 2 秒的空档和目标时长越界。
+- A13 离线修订必须识别“第 N 段”、章节标题、开场和结尾等定向要求，不得把局部建议广播到全篇。修订前后没有实质差异时保留用户批注并返回可诊断错误；只有验证修改生效后才能清空批注。
+- 提纲时长分配使用“每段至少 1 秒 + 最大余数法”，保证合计严格等于目标；手工保存也执行同一总时长约束。A15 对严重欠时长、对白不足或过密设置独立门槛，其他占位分项不得把核心硬错误平均成通过。
+- Script Studio 新建弹窗采用视口内居中布局、内部滚动内容区和常驻操作区；回归至少覆盖 `1366×720`、`1024×768` 与 `390×844`。成稿时间轴、景别/运镜选择器及其警告必须支持键盘操作并在明暗主题下保持可读。
+- 顶部 `视频 / 脚本 / Skill / 运行` 是唯一的工作区切换入口。子页面不再添加重复的“返回工作台”或关闭按钮；新增一级工作区时应沿用同一分段导航的字号、间距、激活态和键盘焦点样式。
+- 普通创作页面只展示当前任务需要的信息，内部编号、开发版本号和 Agent 代号不作为装饰文案。Agent 技术能力集中在“运行”工作区及生成过程卡片中，必须保留 Agent Harness、MCP、Skill、状态机、Trace、模型/工具调用、成本和失败诊断等可观测信息，不能为了视觉精简而删掉运行证据。
+- 长摘要和解释性内容默认折叠或按需展开；信息密集区域优先使用一致的卡片栅格，避免单列长页面和大面积空白。响应式回归至少覆盖 `1600×1000` 与 `760×900`，并确认 `documentElement.scrollWidth <= innerWidth`、主题切换后刷新仍保持选择、浏览器无 `pageerror`。
+- 前端静态检查仍以 `npm run typecheck`、`npm run lint` 和 `npm run build` 为准。视觉调整后应额外验证明暗两套主题，不允许只在当前开发者偏好的主题下验收。
+
 ## 12. 当前遗留与 v1.1 待办
 
 ### 必须完成
@@ -410,8 +469,12 @@ node frontend\node_modules\eslint\bin\eslint.js frontend
 - [ ] 让 Skill 明确进入字幕、分段、视觉采样、代表帧、快捷理解和 QA 各消费节点。
 - [ ] 增加 Skill 发布评测门禁、退化阻止和可重放报告。
 - [ ] 增加字段级编辑、版本差异、禁用/退役和导入导出。
-- [ ] 实现基于已发布垂类 Skill 的 Script Studio、小白预设、脚本版本、评估和导出。
-- [ ] 将用户可调 Harness 软预算与不可突破的系统硬上限分层，并记录最终生效策略。
+- [x] 实现基于已发布垂类 Skill 的 Script Studio MVP、小白预设、脚本版本、评估和 Markdown/JSON 导出。
+- [x] 将 Script Studio 的 Token/成本软预算与系统硬上限分层，并记录最终生效策略。
+- [x] 统一四个工作区的顶部导航、明暗主题、间距与信息层级；精简 Script Studio 和问答空状态的冗余文案，同时保留独立的 Agent 运行观测入口。
+- [x] 增加 Skill 标题规律与固定人物学习、视频标题建议、泛称人物消歧、四档创意语义、可编辑提纲/批注和单版本删除。
+- [x] 将标题建议移动到提纲阶段，增加 A13 按批注重写、多镜头成稿、自然对白净化、内容密度/时间连续性审校和可视化时间编辑。
+- [ ] 补齐 Script Studio 的完整配置动态推荐、Search MCP 事实核验、相似度检查和字幕/分镜表导出。
 - [ ] 实现统一 `AssetPathPolicy`、任务 `manifest.json` 和新数据命名规范。
 - [x] 提供默认预览、显式执行的 `scripts/cleanup-data.ps1`、数据保留规范和用户主动注册/移除的每周任务计划脚本。
 - [ ] 建立游戏、访谈、课程、Vlog 至少四类真实人工评测集。

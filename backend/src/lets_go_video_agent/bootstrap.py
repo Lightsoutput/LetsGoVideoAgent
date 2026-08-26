@@ -6,9 +6,15 @@ from decimal import Decimal
 from lets_go_video_agent.agents.harness.engine import AgentHarness
 from lets_go_video_agent.agents.roles.evidence_verifier import EvidenceVerifier
 from lets_go_video_agent.agents.roles.qa_investigator import QAInvestigator
+from lets_go_video_agent.agents.roles.script_agents import (
+    ScriptBriefPlanner,
+    ScriptReviewer,
+    ScriptWriter,
+)
 from lets_go_video_agent.agents.roles.skill_builder import SkillBuilderAgent
 from lets_go_video_agent.agents.tools.video_tools import build_video_tool_registry
 from lets_go_video_agent.application.ports import AppStore
+from lets_go_video_agent.application.script_studio import ScriptStudioService
 from lets_go_video_agent.application.services import (
     QuestionService,
     VideoService,
@@ -55,6 +61,7 @@ class Container:
     questions: QuestionService
     skills: SkillStudioService
     skill_projects: SkillProjectService
+    scripts: ScriptStudioService
     processing: LocalProcessingManager
     cost_ledger: CostLedger
     harness: AgentHarness
@@ -206,6 +213,14 @@ def build_container(settings: Settings) -> Container:
         vlm_provider=settings.vlm_provider,
         vlm_model=settings.vlm_model,
     )
+    scripts = ScriptStudioService(
+        store=store,
+        planner=ScriptBriefPlanner(llm=llm),
+        writer=ScriptWriter(llm=llm),
+        reviewer=ScriptReviewer(),
+        hard_max_tokens=settings.agent_max_tokens,
+        hard_max_cost_usd=float(settings.agent_max_cost_usd),
+    )
     return Container(
         settings=settings,
         store=store,
@@ -213,6 +228,7 @@ def build_container(settings: Settings) -> Container:
         questions=question_service,
         skills=skills,
         skill_projects=skill_projects,
+        scripts=scripts,
         processing=processing,
         cost_ledger=cost_ledger,
         harness=harness,

@@ -29,7 +29,6 @@ interface ObservabilityPanelProps {
   videoId: string | null;
   traceId: string | null;
   processing: ProcessingRun | null;
-  onClose(): void;
 }
 
 const EMPTY_USAGE: UsageSummary = {
@@ -87,7 +86,6 @@ export function ObservabilityPanel({
   videoId,
   traceId,
   processing,
-  onClose,
 }: ObservabilityPanelProps) {
   const [tab, setTab] = useState<Tab>(traceId ? "trace" : "system");
   const [system, setSystem] = useState<SystemObservability | null>(null);
@@ -237,7 +235,6 @@ export function ObservabilityPanel({
       <aside aria-label="Agent 运行观测" className="ops-panel">
         <header className="ops-header">
           <div>
-            <span className="eyebrow">AGENT OPERATIONS</span>
             <h2>运行观测</h2>
             <p className="ops-run-context"><i />{runContext}</p>
           </div>
@@ -245,15 +242,14 @@ export function ObservabilityPanel({
             <button disabled={loading} onClick={() => void refresh()} type="button">
               {loading ? "刷新中" : "刷新"}
             </button>
-            <button aria-label="关闭运行观测" onClick={onClose} type="button">×</button>
           </div>
         </header>
 
         <nav className="ops-tabs" aria-label="观测类型">
           {([
-            ["system", "系统与 Harness"],
-            ["cost", "成本中心"],
-            ["trace", `状态机与 Trace${traceId ? " · 当前" : ""}`],
+            ["system", "系统"],
+            ["cost", "成本"],
+            ["trace", `Trace${traceId ? " · 当前" : ""}`],
           ] as const).map(([value, label]) => (
             <button
               className={tab === value ? "active" : ""}

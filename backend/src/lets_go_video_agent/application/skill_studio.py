@@ -162,6 +162,12 @@ class SkillStudioService:
         if not 1 <= len(unique_ids) <= 100:
             raise SkillValidationError("每次请选择 1 至 100 个 Skill")
         skills = [await self._require_skill(skill_id) for skill_id in unique_ids]
+        script_projects = await self._store.list_script_projects()
+        referenced = {project.source_skill_id for project in script_projects}.intersection(
+            unique_ids
+        )
+        if referenced:
+            raise SkillValidationError("Skill 已被脚本项目锁定，不能删除；请保留以确保脚本可复现")
         for skill in skills:
             await self._store.delete_skill(skill.id)
             # 发布产物位于固定根目录的 slug 子目录；这里不接受外部路径输入。
@@ -225,6 +231,7 @@ class SkillStudioService:
             "completed" if report.valid else "failed",
             {"errors": report.errors, "warnings": report.warnings},
         )
+        name = await self._unique_display_name(name, content)
         skill = Skill(
             slug=await self._unique_slug(name),
             display_name=name,
@@ -646,6 +653,33 @@ class SkillStudioService:
             return slug
         return f"{slug[:54]}-{uuid4().hex[:8]}"
 
+    async def _unique_display_name(self, display_name: str, content: SkillContent) -> str:
+        """独立生成的 Skill 必须在列表和脚本选择器中可直接区分。"""
+
+        base = re.sub(r"\s+", " ", display_name).strip()[:120] or "视频理解 Skill"
+        existing = {item.display_name.casefold() for item in await self._store.list_skills()}
+        if base.casefold() not in existing:
+            return base
+        candidates = [
+            content.category_profile.category_name,
+            *(content.category_profile.title_patterns[:2]),
+            *(content.category_essence.storytelling_engine[:2]),
+        ]
+        for raw in candidates:
+            suffix = re.sub(r"[\r\n\t]+", " ", raw).strip(" ，。；：:·-")[:18]
+            if not suffix or suffix.casefold() in base.casefold():
+                continue
+            candidate = f"{base[: max(1, 117 - len(suffix))]} · {suffix}"
+            if candidate.casefold() not in existing:
+                return candidate
+        sequence = 2
+        while True:
+            suffix = f"方案 {sequence}"
+            candidate = f"{base[: max(1, 117 - len(suffix))]} · {suffix}"
+            if candidate.casefold() not in existing:
+                return candidate
+            sequence += 1
+
     def _write_artifact(self, skill: Skill, version: SkillVersion) -> Path:
         directory = self._artifact_root / skill.slug / f"v{version.version}"
         directory.mkdir(parents=True, exist_ok=True)
@@ -712,6 +746,9 @@ description: {skill.description.replace(chr(10), " ")}
 - 常见形式：{"；".join(content.category_profile.common_formats) or "待确认"}
 - 典型内容：{"；".join(content.category_profile.typical_content) or "待确认"}
 - 叙事规律：{"；".join(content.category_profile.narrative_patterns) or "待确认"}
+- 标题规律：{"；".join(content.category_profile.title_patterns) or "待更多样本确认"}
+- 固定人物：{"、".join(content.category_profile.recurring_characters) or "未发现稳定固定人物"}
+- 人物关系：{"；".join(content.category_profile.character_relationships) or "待更多样本确认"}
 - 视觉语言：{"；".join(content.category_profile.visual_language) or "待确认"}
 
 ## 模型装载位置

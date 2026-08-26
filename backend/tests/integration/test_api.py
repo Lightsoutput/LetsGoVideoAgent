@@ -178,6 +178,14 @@ def test_skill_studio_publish_binding_and_runtime_trace(client: TestClient) -> N
 
     published = client.post(f"/api/v1/skills/{skill_id}/versions/1/publish")
     assert published.status_code == 200, published.text
+
+    suggested = client.post(
+        "/api/v1/script-title-suggestions",
+        json={"skill_id": skill_id, "skill_version": 1, "idea": "Zc 和朋友去海边露营"},
+    )
+    assert suggested.status_code == 200, suggested.text
+    assert suggested.json()["items"]
+    assert suggested.json()["references"]
     assert published.json()["skill"]["active_version"] == 1
 
     bound = client.post(
@@ -221,6 +229,162 @@ def test_skill_can_regenerate_from_selected_samples(client: TestClient) -> None:
     assert versions[0]["sample_video_ids"] == [str(DEMO_VIDEO_ID)]
 
 
+def test_v11_script_studio_runs_a13_to_a15_and_exports(client: TestClient) -> None:
+    generated = client.post(
+        "/api/v1/skills/generate",
+        json={
+            "video_ids": [str(DEMO_VIDEO_ID)],
+            "goal": "提炼故事视频的叙事、口播和画面规律",
+            "display_name": "故事脚本 Skill",
+        },
+    )
+    assert generated.status_code == 201, generated.text
+    skill_id = generated.json()["skill"]["id"]
+    published = client.post(f"/api/v1/skills/{skill_id}/versions/1/publish")
+    assert published.status_code == 200, published.text
+
+    created = client.post(
+        "/api/v1/script-projects",
+        json={
+            "title": "消失的外卖地址",
+            "video_title": "海边露营的意外来客",
+            "idea": "一个外卖员发现订单地址根本不存在",
+            "skill_id": skill_id,
+            "skill_version": 1,
+            "brief": {
+                "platform": "B站",
+                "target_duration_seconds": 180,
+                "goal": "讲一个有反转的短故事",
+                "audience": "泛兴趣用户",
+                "tone": "轻松",
+                "format": "单人口播",
+                "creativity": "balanced",
+                "max_tokens": 20_000,
+                "max_cost_usd": 1,
+            },
+        },
+    )
+    assert created.status_code == 201, created.text
+    project_id = created.json()["project"]["id"]
+    # 软预算被系统 Harness 上限收紧，不能由前端放大。
+    assert created.json()["project"]["brief"]["max_tokens"] == 12_000
+    assert created.json()["project"]["brief"]["max_cost_usd"] == 0.1
+
+    renamed = client.patch(
+        f"/api/v1/script-projects/{project_id}",
+        json={"video_title": "外卖地址消失以后"},
+    )
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["project"]["title"] == "消失的外卖地址"
+    assert renamed.json()["project"]["video_title"] == "外卖地址消失以后"
+
+    outlined = client.post(f"/api/v1/script-projects/{project_id}/outline")
+    assert outlined.status_code == 200, outlined.text
+    assert outlined.json()["drafts"][0]["status"] == "outline"
+    assert outlined.json()["drafts"][0]["version"] == 0
+    assert outlined.json()["drafts"][0]["outline"]
+
+    outline = outlined.json()["drafts"][0]["outline"]
+    outline[0]["user_note"] = "这一段让冲突更早出现"
+    updated_outline = client.patch(
+        f"/api/v1/script-projects/{project_id}/outline",
+        json={"outline": outline, "overall_note": "角色关系要落到具体台词"},
+    )
+    assert updated_outline.status_code == 200, updated_outline.text
+    assert updated_outline.json()["drafts"][0]["overall_note"] == "角色关系要落到具体台词"
+
+    revised_outline = client.post(
+        f"/api/v1/script-projects/{project_id}/outline/revise",
+        json={},
+    )
+    assert revised_outline.status_code == 200, revised_outline.text
+    revised_outline_draft = revised_outline.json()["drafts"][0]
+    assert revised_outline_draft["overall_note"] == ""
+    assert all(not item["user_note"] for item in revised_outline_draft["outline"])
+    assert revised_outline_draft["outline"][0]["purpose"] != outline[0]["purpose"]
+    outline = revised_outline_draft["outline"]
+
+    drafted = client.post(
+        f"/api/v1/script-projects/{project_id}/drafts",
+        json={"instruction": None},
+    )
+    assert drafted.status_code == 200, drafted.text
+    workspace = drafted.json()
+    latest = workspace["drafts"][0]
+    assert latest["version"] == 1
+    assert latest["blocks"]
+    assert len(latest["blocks"]) > len(outline)
+    assert latest["blocks"][0]["shot_type"]
+    assert latest["blocks"][0]["camera_movement"]
+    assert all(
+        block["outline_section_index"] in {item["index"] for item in outline}
+        for block in latest["blocks"]
+    )
+    assert all(
+        previous["end_seconds"] == current["start_seconds"]
+        for previous, current in zip(latest["blocks"], latest["blocks"][1:], strict=False)
+    )
+    dialogue = "\n".join(block["narration_or_dialogue"] for block in latest["blocks"])
+    assert all("：" in line for line in dialogue.splitlines() if line.strip())
+    assert not any(
+        marker in dialogue
+        for marker in ("修改意见", "修改要求", "本版按", "按第一人称", "围绕“")
+    )
+    assert latest["validation"]["overall_score"] >= 75
+    assert [item["number"] for item in workspace["agents"]] == ["A13", "A14", "A15"]
+    trace = client.get(f"/api/v1/traces/{latest['trace_id']}").json()["items"]
+    assert {item["agent_id"] for item in trace} >= {
+        "script_writer",
+        "script_reviewer",
+    }
+
+    markdown = client.get(f"/api/v1/script-projects/{project_id}/drafts/1/export?format=markdown")
+    assert markdown.status_code == 200
+    assert "口播/对白" in markdown.text
+    assert "景别" in markdown.text
+    assert "运镜" in markdown.text
+
+    blocks = latest["blocks"]
+    too_many_blocks = client.patch(
+        f"/api/v1/script-projects/{project_id}/drafts/1",
+        json={"blocks": [blocks[0]] * 41},
+    )
+    assert too_many_blocks.status_code == 422
+    unknown_section = [dict(item) for item in blocks]
+    unknown_section[0]["outline_section_index"] = 999
+    invalid_section = client.patch(
+        f"/api/v1/script-projects/{project_id}/drafts/1",
+        json={"blocks": unknown_section},
+    )
+    assert invalid_section.status_code == 422
+    blocks[0]["narration_or_dialogue"] = "南山：先别急，我们把地址再核对一次。"
+    saved = client.patch(
+        f"/api/v1/script-projects/{project_id}/drafts/1",
+        json={"blocks": blocks},
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["drafts"][0]["blocks"][0]["narration_or_dialogue"].startswith("南山：")
+
+    revised = client.post(
+        f"/api/v1/script-projects/{project_id}/drafts",
+        json={"instruction": "强化结尾的角色回收"},
+    )
+    assert revised.status_code == 200, revised.text
+    assert revised.json()["drafts"][0]["version"] == 2
+    deleted = client.delete(f"/api/v1/script-projects/{project_id}/drafts/2")
+    assert deleted.status_code == 200, deleted.text
+    assert [item["version"] for item in deleted.json()["drafts"]] == [1, 0]
+
+    locked = client.post("/api/v1/skills/batch-delete", json={"skill_ids": [skill_id]})
+    assert locked.status_code == 422
+    assert "脚本项目锁定" in locked.json()["detail"]
+    assert client.delete(f"/api/v1/script-projects/{project_id}").status_code == 204
+    assert (
+        client.post("/api/v1/skills/batch-delete", json={"skill_ids": [skill_id]}).status_code
+        == 204
+    )
+
+
 def test_skill_batch_delete_removes_selected_skills(client: TestClient) -> None:
     skill_ids = []
     for name in ("批量删除一", "批量删除二"):
@@ -240,9 +404,7 @@ def test_skill_batch_delete_removes_selected_skills(client: TestClient) -> None:
         json={"skill_ids": skill_ids},
     )
     assert deleted.status_code == 204, deleted.text
-    listed_ids = {
-        item["id"] for item in client.get("/api/v1/skills").json()["items"]
-    }
+    listed_ids = {item["id"] for item in client.get("/api/v1/skills").json()["items"]}
     assert not listed_ids.intersection(skill_ids)
 
 

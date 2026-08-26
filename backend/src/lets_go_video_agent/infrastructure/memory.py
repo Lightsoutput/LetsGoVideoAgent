@@ -20,6 +20,7 @@ from lets_go_video_agent.domain.qa import (
     QuestionTarget,
     RangeTarget,
 )
+from lets_go_video_agent.domain.script import ScriptDraft, ScriptProject
 from lets_go_video_agent.domain.semantic import NarrativeContext, SemanticEvent
 from lets_go_video_agent.domain.skill import (
     Skill,
@@ -66,6 +67,8 @@ class InMemoryStore:
         self.skill_bindings: dict[UUID, SkillBinding] = {}
         self.skill_projects: dict[UUID, SkillProject] = {}
         self.skill_project_items: dict[UUID, SkillProjectItem] = {}
+        self.script_projects: dict[UUID, ScriptProject] = {}
+        self.script_drafts: dict[UUID, list[ScriptDraft]] = {}
         self._skill_catalog_path = skill_catalog_path
         self._state_catalog_path = state_catalog_path
         self._lock = asyncio.Lock()
@@ -320,6 +323,57 @@ class InMemoryStore:
             if item.project_id == project_id
         ]
 
+    async def upsert_script_project(self, project: ScriptProject) -> None:
+        async with self._lock:
+            self.script_projects[project.id] = project.model_copy(deep=True)
+            self._persist_skill_catalog()
+
+    async def get_script_project(self, project_id: UUID) -> ScriptProject | None:
+        project = self.script_projects.get(project_id)
+        return project.model_copy(deep=True) if project else None
+
+    async def list_script_projects(self) -> Sequence[ScriptProject]:
+        return [
+            item.model_copy(deep=True)
+            for item in sorted(
+                self.script_projects.values(),
+                key=lambda value: value.updated_at,
+                reverse=True,
+            )
+        ]
+
+    async def delete_script_project(self, project_id: UUID) -> None:
+        async with self._lock:
+            self.script_projects.pop(project_id, None)
+            self.script_drafts.pop(project_id, None)
+            self._persist_skill_catalog()
+
+    async def add_script_draft(self, draft: ScriptDraft) -> None:
+        async with self._lock:
+            bucket = self.script_drafts.setdefault(draft.project_id, [])
+            bucket[:] = [item for item in bucket if item.version != draft.version]
+            bucket.append(draft.model_copy(deep=True))
+            bucket.sort(key=lambda item: item.version)
+            self._persist_skill_catalog()
+
+    async def get_script_draft(self, project_id: UUID, version: int) -> ScriptDraft | None:
+        draft = next(
+            (item for item in self.script_drafts.get(project_id, []) if item.version == version),
+            None,
+        )
+        return draft.model_copy(deep=True) if draft else None
+
+    async def list_script_drafts(self, project_id: UUID) -> Sequence[ScriptDraft]:
+        return [item.model_copy(deep=True) for item in self.script_drafts.get(project_id, [])]
+
+    async def delete_script_draft(self, project_id: UUID, version: int) -> None:
+        async with self._lock:
+            bucket = self.script_drafts.get(project_id, [])
+            bucket[:] = [item for item in bucket if item.version != version]
+            if not bucket:
+                self.script_drafts.pop(project_id, None)
+            self._persist_skill_catalog()
+
     async def ping(self) -> None:
         return None
 
@@ -418,11 +472,19 @@ class InMemoryStore:
                 binding = SkillBinding.model_validate(raw)
                 self.skill_bindings[binding.video_id] = binding
             for raw in payload.get("projects", []):
-                project = SkillProject.model_validate(raw)
-                self.skill_projects[project.id] = project
+                skill_project = SkillProject.model_validate(raw)
+                self.skill_projects[skill_project.id] = skill_project
             for raw in payload.get("project_items", []):
                 item = SkillProjectItem.model_validate(raw)
                 self.skill_project_items[item.id] = item
+            for raw in payload.get("script_projects", []):
+                script_project = ScriptProject.model_validate(raw)
+                self.script_projects[script_project.id] = script_project
+            for raw in payload.get("script_drafts", []):
+                draft = ScriptDraft.model_validate(raw)
+                self.script_drafts.setdefault(draft.project_id, []).append(draft)
+            for script_draft_items in self.script_drafts.values():
+                script_draft_items.sort(key=lambda value: value.version)
         except (OSError, ValueError, TypeError):
             # 损坏的开发态目录不能阻止 API 启动；后续写入会生成新的合法快照。
             self.skills.clear()
@@ -430,6 +492,8 @@ class InMemoryStore:
             self.skill_bindings.clear()
             self.skill_projects.clear()
             self.skill_project_items.clear()
+            self.script_projects.clear()
+            self.script_drafts.clear()
 
     def _persist_skill_catalog(self) -> None:
         path = self._skill_catalog_path
@@ -447,6 +511,14 @@ class InMemoryStore:
             "projects": [item.model_dump(mode="json") for item in self.skill_projects.values()],
             "project_items": [
                 item.model_dump(mode="json") for item in self.skill_project_items.values()
+            ],
+            "script_projects": [
+                item.model_dump(mode="json") for item in self.script_projects.values()
+            ],
+            "script_drafts": [
+                item.model_dump(mode="json")
+                for drafts in self.script_drafts.values()
+                for item in drafts
             ],
         }
         temporary = path.with_suffix(".tmp")

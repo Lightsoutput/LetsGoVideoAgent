@@ -6,6 +6,7 @@ import { ChatPanel } from "@/features/video-chat/ChatPanel";
 import { ImportPanel } from "@/features/video-ingest/ImportPanel";
 import { ObservabilityPanel } from "@/features/observability/ObservabilityPanel";
 import { SkillStudio } from "@/features/skill-studio/SkillStudio";
+import { ScriptStudio } from "@/features/script-studio/ScriptStudio";
 import { Timeline } from "@/features/timeline/Timeline";
 import { VideoStage } from "@/features/video-workbench/VideoStage";
 import { getProcessing, getTimeline, getVideo, listVideos, startProcessing } from "@/lib/api/client";
@@ -21,12 +22,13 @@ export function VideoWorkbench() {
   const [processing, setProcessing] = useState<ProcessingRun | null>(null);
   const [showImporter, setShowImporter] = useState(false);
   // 三个工作区只能有一个处于活动状态，避免两个全屏面板同时挂载造成遮挡和返回错乱。
-  const [workspace, setWorkspace] = useState<"video" | "observability" | "skills">("video");
+  const [workspace, setWorkspace] = useState<"video" | "observability" | "skills" | "scripts">("video");
   const [activeTraceId, setActiveTraceId] = useState<string | null>(null);
   const [runNotice, setRunNotice] = useState<string | null>(null);
   const processingStatusRef = useRef<Record<string, ProcessingRun["status"]>>({});
   const showObservability = workspace === "observability";
   const showSkillStudio = workspace === "skills";
+  const showScriptStudio = workspace === "scripts";
 
   const selectedVideo =
     videos.find((video) => video.id === selectedId) ?? videos[0] ?? null;
@@ -139,6 +141,13 @@ export function VideoWorkbench() {
     setShowImporter(true);
   }
 
+  function toggleTheme() {
+    const nextTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = nextTheme;
+    document.documentElement.style.colorScheme = nextTheme;
+    window.localStorage.setItem("lgva-theme", nextTheme);
+  }
+
   function seek(timestampMs: number) {
     const duration = selectedVideo?.duration_ms ?? Number.POSITIVE_INFINITY;
     setCurrentTimeMs(Math.min(duration, Math.max(0, timestampMs)));
@@ -161,14 +170,32 @@ export function VideoWorkbench() {
       <header className="app-header compact-header">
         <div className="brand">
           <div className="brand-mark"><span /></div>
-          <div>
-            <strong>LetsGoVideoAgent</strong>
-            <small>GENERAL VIDEO INTELLIGENCE</small>
-          </div>
+          <strong>LetsGoVideoAgent</strong>
         </div>
+        <nav className="workspace-nav" aria-label="主工作区">
+          {(
+            [
+              ["video", "视频"],
+              ["scripts", "脚本"],
+              ["skills", "Skill"],
+              ["observability", "运行"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              aria-pressed={workspace === value}
+              className="workspace-nav-button"
+              key={value}
+              onClick={() => setWorkspace(value)}
+              type="button"
+            >
+              {label}
+              {value === "observability" && activeTraceId && <i aria-hidden="true" />}
+            </button>
+          ))}
+        </nav>
         <div className="header-video-tools">
           <label>
-            <span>当前视频</span>
+            <span className="sr-only">当前视频</span>
             <select
               disabled={loading || videos.length === 0}
               onChange={(event) => selectVideo(event.target.value)}
@@ -182,31 +209,25 @@ export function VideoWorkbench() {
             </select>
           </label>
           <button className="add-video-button" onClick={openImporter} type="button">
-            ＋ 添加视频
+            ＋ 添加
           </button>
         </div>
         <div className="header-status">
           <button
-            aria-pressed={showSkillStudio}
-            className="skill-studio-button"
-            onClick={() => setWorkspace(showSkillStudio ? "video" : "skills")}
+            aria-label="切换日夜模式"
+            className="theme-toggle"
+            onClick={toggleTheme}
+            title="切换日夜模式"
             type="button"
           >
-            <span>◇</span> Skill Studio
+            <span aria-hidden="true" className="theme-for-dark">☀</span>
+            <span aria-hidden="true" className="theme-for-light">☾</span>
+            <b className="theme-for-dark">白天</b>
+            <b className="theme-for-light">夜间</b>
           </button>
-          <button
-            aria-pressed={showObservability}
-            className={`observability-button ${activeTraceId ? "has-trace" : ""}`}
-            onClick={() => setWorkspace(showObservability ? "video" : "observability")}
-            type="button"
-          >
-            <i />
-            <span>Agent 运行观测</span>
-          </button>
-          <span className="profile-badge">ECONOMY</span>
-          <span className="connection-state">
+          <span className="connection-state" title={error ? "API 离线" : "API 已连接"}>
             <i className={error ? "offline" : ""} />
-            {error ? "API 离线" : "本地环境"}
+            {error ? "离线" : "在线"}
           </span>
         </div>
       </header>
@@ -295,7 +316,6 @@ export function VideoWorkbench() {
 
       <ObservabilityPanel
         key={`${showObservability ? "open" : "closed"}:${activeTraceId ?? "system"}`}
-        onClose={() => setWorkspace("video")}
         open={showObservability}
         processing={processing}
         traceId={activeTraceId}
@@ -303,14 +323,19 @@ export function VideoWorkbench() {
       />
 
       <SkillStudio
-        currentVideoId={selectedVideoId}
-        onClose={() => setWorkspace("video")}
         onOpenTrace={(traceId) => {
           setActiveTraceId(traceId);
           setWorkspace("observability");
         }}
         open={showSkillStudio}
-        videos={videos}
+      />
+
+      <ScriptStudio
+        onOpenTrace={(traceId) => {
+          setActiveTraceId(traceId);
+          setWorkspace("observability");
+        }}
+        open={showScriptStudio}
       />
 
       {showImporter && (

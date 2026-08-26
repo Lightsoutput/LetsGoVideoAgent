@@ -120,7 +120,7 @@ function createEdges(templates: EdgeTemplate[], nodes: MachineNode[]): MachineEd
   const status = new Map(nodes.map((node) => [node.id, node.data.status]));
   return templates.map((edge, index) => {
     const current = edgeStatus(status.get(edge.source) ?? "pending", status.get(edge.target) ?? "pending");
-    const color = current === "failed" ? "#ff6b7a" : current === "completed" ? "#2ee6aa" : current === "running" ? "#f5b654" : "#405363";
+    const color = `var(--machine-edge-${current})`;
     return {
       id: `${edge.source}-${edge.target}-${index}`,
       source: edge.source,
@@ -130,8 +130,10 @@ function createEdges(templates: EdgeTemplate[], nodes: MachineNode[]): MachineEd
       animated: current === "running",
       className: `machine-edge machine-edge-${current}`,
       style: { stroke: color, strokeWidth: current === "running" ? 2.5 : 1.6 },
-      labelStyle: { fill: "#8fa7b9", fontSize: 9 },
-      labelBgStyle: { fill: "#09131f", fillOpacity: 0.9 },
+      labelStyle: { fill: "var(--machine-edge-label)", fontSize: 10, fontWeight: 650 },
+      labelBgStyle: { fill: "var(--machine-edge-label-bg)", fillOpacity: 0.96 },
+      labelBgPadding: [8, 5],
+      labelBgBorderRadius: 4,
       markerEnd: { type: MarkerType.ArrowClosed, color, width: 15, height: 15 },
     };
   });

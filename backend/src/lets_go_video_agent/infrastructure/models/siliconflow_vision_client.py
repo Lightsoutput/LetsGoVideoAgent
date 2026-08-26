@@ -158,21 +158,21 @@ class SiliconFlowVisionClient:
             else "SiliconFlow official token pricing (CNY 1 input / 4 output per M tokens)"
         )
         record = {
-                "timestamp": datetime.now(UTC).isoformat(),
-                "provider": "siliconflow",
-                "model": body.get("model", self.model),
-                "purpose": "video_visual_understanding",
-                "video_id": video_id,
-                "trace_id": trace_id,
-                "task_id": task_id,
-                "agent_id": agent_id,
-                "input_tokens": input_tokens,
-                "output_tokens": output_tokens,
-                "total_tokens": int(usage.get("total_tokens") or 0),
-                "image_count": len(frames),
-                "cost_cny": str(actual_cost.quantize(Decimal("0.000000001"))),
-                "pricing_source": pricing_source,
-            }
+            "timestamp": datetime.now(UTC).isoformat(),
+            "provider": "siliconflow",
+            "model": body.get("model", self.model),
+            "purpose": "video_visual_understanding",
+            "video_id": video_id,
+            "trace_id": trace_id,
+            "task_id": task_id,
+            "agent_id": agent_id,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "total_tokens": int(usage.get("total_tokens") or 0),
+            "image_count": len(frames),
+            "cost_cny": str(actual_cost.quantize(Decimal("0.000000001"))),
+            "pricing_source": pricing_source,
+        }
         await self._ledger.record(
             record,
             UsageEvent(

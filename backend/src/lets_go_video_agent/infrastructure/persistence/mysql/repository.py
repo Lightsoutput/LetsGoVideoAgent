@@ -17,6 +17,7 @@ from lets_go_video_agent.domain.common import utc_now
 from lets_go_video_agent.domain.observability import TraceEvent, UsageEvent
 from lets_go_video_agent.domain.processing import ProcessingRun
 from lets_go_video_agent.domain.qa import Answer, Question
+from lets_go_video_agent.domain.script import ScriptDraft, ScriptProject
 from lets_go_video_agent.domain.semantic import NarrativeContext, SemanticEvent
 from lets_go_video_agent.domain.skill import (
     Skill,
@@ -33,6 +34,8 @@ from lets_go_video_agent.infrastructure.persistence.mysql.models import (
     NarrativeContextRow,
     ProcessingJobRow,
     QuestionRow,
+    ScriptDraftRow,
+    ScriptProjectRow,
     SemanticEventRow,
     SkillBindingRow,
     SkillProjectItemRow,
@@ -347,9 +350,7 @@ class MySqlStore:
         async with self.sessions.begin() as session:
             projects = (
                 await session.scalars(
-                    select(SkillProjectRow).where(
-                        SkillProjectRow.skill_id == str(skill_id)
-                    )
+                    select(SkillProjectRow).where(SkillProjectRow.skill_id == str(skill_id))
                 )
             ).all()
             for row in projects:
@@ -359,9 +360,7 @@ class MySqlStore:
                 row.skill_id = None
                 row.updated_at = project.updated_at
                 row.payload = project.model_dump(mode="json")
-            await session.execute(
-                delete(SkillRow).where(SkillRow.id == str(skill_id))
-            )
+            await session.execute(delete(SkillRow).where(SkillRow.id == str(skill_id)))
 
     async def add_skill_version(self, version: SkillVersion) -> None:
         async with self.sessions.begin() as session:
@@ -491,6 +490,90 @@ class MySqlStore:
                 )
             ).all()
             return [SkillProjectItem.model_validate(row.payload) for row in rows]
+
+    async def upsert_script_project(self, project: ScriptProject) -> None:
+        async with self.sessions.begin() as session:
+            await session.merge(
+                ScriptProjectRow(
+                    id=str(project.id),
+                    skill_id=str(project.source_skill_id),
+                    status=project.status.value,
+                    payload=project.model_dump(mode="json"),
+                    created_at=project.created_at,
+                    updated_at=project.updated_at,
+                )
+            )
+
+    async def get_script_project(self, project_id: UUID) -> ScriptProject | None:
+        async with self.sessions() as session:
+            row = await session.get(ScriptProjectRow, str(project_id))
+            return ScriptProject.model_validate(row.payload) if row else None
+
+    async def list_script_projects(self) -> Sequence[ScriptProject]:
+        async with self.sessions() as session:
+            rows = (
+                await session.scalars(
+                    select(ScriptProjectRow).order_by(ScriptProjectRow.updated_at.desc())
+                )
+            ).all()
+            return [ScriptProject.model_validate(row.payload) for row in rows]
+
+    async def delete_script_project(self, project_id: UUID) -> None:
+        async with self.sessions.begin() as session:
+            await session.execute(
+                delete(ScriptProjectRow).where(ScriptProjectRow.id == str(project_id))
+            )
+
+    async def add_script_draft(self, draft: ScriptDraft) -> None:
+        async with self.sessions.begin() as session:
+            existing = await session.scalar(
+                select(ScriptDraftRow).where(
+                    ScriptDraftRow.project_id == str(draft.project_id),
+                    ScriptDraftRow.version == draft.version,
+                )
+            )
+            row_id = existing.id if existing else str(draft.id)
+            await session.merge(
+                ScriptDraftRow(
+                    id=row_id,
+                    project_id=str(draft.project_id),
+                    version=draft.version,
+                    status=draft.status.value,
+                    trace_id=str(draft.trace_id),
+                    payload=draft.model_dump(mode="json"),
+                    created_at=draft.created_at,
+                )
+            )
+
+    async def get_script_draft(self, project_id: UUID, version: int) -> ScriptDraft | None:
+        async with self.sessions() as session:
+            row = await session.scalar(
+                select(ScriptDraftRow).where(
+                    ScriptDraftRow.project_id == str(project_id),
+                    ScriptDraftRow.version == version,
+                )
+            )
+            return ScriptDraft.model_validate(row.payload) if row else None
+
+    async def list_script_drafts(self, project_id: UUID) -> Sequence[ScriptDraft]:
+        async with self.sessions() as session:
+            rows = (
+                await session.scalars(
+                    select(ScriptDraftRow)
+                    .where(ScriptDraftRow.project_id == str(project_id))
+                    .order_by(ScriptDraftRow.version)
+                )
+            ).all()
+            return [ScriptDraft.model_validate(row.payload) for row in rows]
+
+    async def delete_script_draft(self, project_id: UUID, version: int) -> None:
+        async with self.sessions.begin() as session:
+            await session.execute(
+                delete(ScriptDraftRow).where(
+                    ScriptDraftRow.project_id == str(project_id),
+                    ScriptDraftRow.version == version,
+                )
+            )
 
     @staticmethod
     def _video_row(video: Video) -> VideoRow:

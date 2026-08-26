@@ -65,8 +65,7 @@ class EvidenceVerifier:
             and _is_summary_query(question.query)
         ):
             covered_thirds = {
-                min(2, citation.timestamp_ms * 3 // max(1, video_duration_ms))
-                for citation in valid
+                min(2, citation.timestamp_ms * 3 // max(1, video_duration_ms)) for citation in valid
             }
             if len(covered_thirds) < 3:
                 summary_coverage_failed = True

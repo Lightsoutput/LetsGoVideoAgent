@@ -19,8 +19,10 @@ from lets_go_video_agent.api.schemas import (
     AskQuestionRequest,
     AttachProjectSkillRequest,
     BindSkillRequest,
+    CreateScriptProjectRequest,
     CreateSkillProjectRequest,
     DeleteSkillsRequest,
+    GenerateScriptDraftRequest,
     GenerateSkillRequest,
     HarnessPolicyResponse,
     HealthResponse,
@@ -29,14 +31,21 @@ from lets_go_video_agent.api.schemas import (
     NarrativeContextResponse,
     RefineSkillRequest,
     RegenerateSkillRequest,
+    ReviseScriptOutlineRequest,
     RollbackSkillRequest,
     RuntimeComponentResponse,
+    ScriptProjectListResponse,
+    ScriptTitleSuggestionRequest,
+    ScriptTitleSuggestionResponse,
     SemanticEventsResponse,
     SkillListResponse,
     SkillProjectListResponse,
     SystemObservabilityResponse,
     TimelineResponse,
     TraceEventsResponse,
+    UpdateScriptDraftRequest,
+    UpdateScriptOutlineRequest,
+    UpdateScriptProjectRequest,
     UsageEventsResponse,
     VideoListResponse,
     WebImportRequest,
@@ -44,11 +53,196 @@ from lets_go_video_agent.api.schemas import (
 from lets_go_video_agent.bootstrap import Container
 from lets_go_video_agent.domain.processing import ProcessingRun
 from lets_go_video_agent.domain.qa import Answer
+from lets_go_video_agent.domain.script import ScriptWorkspace
 from lets_go_video_agent.domain.skill import SkillDetail, SkillProjectWorkspace
 from lets_go_video_agent.domain.video import Video
 from lets_go_video_agent.media.video_library import resolve_video_source
 
 router = APIRouter()
+
+
+@router.get("/script-projects", response_model=ScriptProjectListResponse, tags=["scripts"])
+async def list_script_projects(
+    container: Annotated[Container, Depends(get_container)],
+) -> ScriptProjectListResponse:
+    return ScriptProjectListResponse(items=await container.scripts.list_projects())
+
+
+@router.post(
+    "/script-title-suggestions",
+    response_model=ScriptTitleSuggestionResponse,
+    tags=["scripts"],
+)
+async def suggest_script_titles(
+    payload: ScriptTitleSuggestionRequest,
+    container: Annotated[Container, Depends(get_container)],
+) -> ScriptTitleSuggestionResponse:
+    items, references = await asyncio.gather(
+        container.scripts.suggest_titles(
+            skill_id=payload.skill_id,
+            skill_version=payload.skill_version,
+            project_id=payload.project_id,
+            idea=payload.idea,
+        ),
+        container.scripts.title_references(
+            skill_id=payload.skill_id,
+            skill_version=payload.skill_version,
+        ),
+    )
+    return ScriptTitleSuggestionResponse(items=items, references=references)
+
+
+@router.post(
+    "/script-projects",
+    response_model=ScriptWorkspace,
+    status_code=status.HTTP_201_CREATED,
+    tags=["scripts"],
+)
+async def create_script_project(
+    payload: CreateScriptProjectRequest,
+    container: Annotated[Container, Depends(get_container)],
+) -> ScriptWorkspace:
+    return await container.scripts.create(
+        title=payload.title,
+        video_title=payload.video_title or payload.title,
+        idea=payload.idea,
+        skill_id=payload.skill_id,
+        skill_version=payload.skill_version,
+        brief=payload.brief,
+    )
+
+
+@router.get("/script-projects/{project_id}", response_model=ScriptWorkspace, tags=["scripts"])
+async def get_script_project(
+    project_id: UUID,
+    container: Annotated[Container, Depends(get_container)],
+) -> ScriptWorkspace:
+    return await container.scripts.get(project_id)
+
+
+@router.patch("/script-projects/{project_id}", response_model=ScriptWorkspace, tags=["scripts"])
+async def update_script_project(
+    project_id: UUID,
+    payload: UpdateScriptProjectRequest,
+    container: Annotated[Container, Depends(get_container)],
+) -> ScriptWorkspace:
+    return await container.scripts.update_video_title(
+        project_id,
+        video_title=payload.video_title,
+    )
+
+
+@router.delete(
+    "/script-projects/{project_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["scripts"],
+)
+async def delete_script_project(
+    project_id: UUID,
+    container: Annotated[Container, Depends(get_container)],
+) -> Response:
+    await container.scripts.delete(project_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/script-projects/{project_id}/outline",
+    response_model=ScriptWorkspace,
+    tags=["scripts"],
+)
+async def plan_script_outline(
+    project_id: UUID,
+    container: Annotated[Container, Depends(get_container)],
+) -> ScriptWorkspace:
+    return await container.scripts.plan_outline(project_id)
+
+
+@router.patch(
+    "/script-projects/{project_id}/outline",
+    response_model=ScriptWorkspace,
+    tags=["scripts"],
+)
+async def update_script_outline(
+    project_id: UUID,
+    payload: UpdateScriptOutlineRequest,
+    container: Annotated[Container, Depends(get_container)],
+) -> ScriptWorkspace:
+    return await container.scripts.update_outline(
+        project_id,
+        outline=payload.outline,
+        overall_note=payload.overall_note,
+    )
+
+
+@router.post(
+    "/script-projects/{project_id}/outline/revise",
+    response_model=ScriptWorkspace,
+    tags=["scripts"],
+)
+async def revise_script_outline(
+    project_id: UUID,
+    payload: ReviseScriptOutlineRequest,
+    container: Annotated[Container, Depends(get_container)],
+) -> ScriptWorkspace:
+    return await container.scripts.revise_outline(
+        project_id,
+        instruction=payload.instruction,
+    )
+
+
+@router.post(
+    "/script-projects/{project_id}/drafts",
+    response_model=ScriptWorkspace,
+    tags=["scripts"],
+)
+async def generate_script_draft(
+    project_id: UUID,
+    payload: GenerateScriptDraftRequest,
+    container: Annotated[Container, Depends(get_container)],
+) -> ScriptWorkspace:
+    return await container.scripts.generate_draft(project_id, instruction=payload.instruction)
+
+
+@router.patch(
+    "/script-projects/{project_id}/drafts/{version}",
+    response_model=ScriptWorkspace,
+    tags=["scripts"],
+)
+async def update_script_draft(
+    project_id: UUID,
+    version: int,
+    payload: UpdateScriptDraftRequest,
+    container: Annotated[Container, Depends(get_container)],
+) -> ScriptWorkspace:
+    return await container.scripts.update_draft(project_id, version, blocks=payload.blocks)
+
+
+@router.delete(
+    "/script-projects/{project_id}/drafts/{version}",
+    response_model=ScriptWorkspace,
+    tags=["scripts"],
+)
+async def delete_script_draft(
+    project_id: UUID,
+    version: int,
+    container: Annotated[Container, Depends(get_container)],
+) -> ScriptWorkspace:
+    return await container.scripts.delete_draft(project_id, version)
+
+
+@router.get("/script-projects/{project_id}/drafts/{version}/export", tags=["scripts"])
+async def export_script_draft(
+    project_id: UUID,
+    version: int,
+    container: Annotated[Container, Depends(get_container)],
+    format: Annotated[str, Query(pattern="^(markdown|json)$")] = "markdown",
+) -> Response:
+    content, media_type, filename = await container.scripts.export(project_id, version, format)
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 async def _searxng_health(api_base: str) -> bool:

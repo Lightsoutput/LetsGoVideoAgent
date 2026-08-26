@@ -170,13 +170,7 @@ export function ChatPanel({
   return (
     <aside className="chat-panel" aria-label="视频 Agent 对话">
       <div className="chat-heading">
-        <div>
-          <span className="eyebrow">VIDEO QA AGENT</span>
-          <h2>和视频对话</h2>
-        </div>
-        <span className="agent-online">
-          <i /> Agent 在线
-        </span>
+        <h2>视频问答</h2>
       </div>
 
       <div className="scope-switcher">
@@ -215,14 +209,11 @@ export function ChatPanel({
       <div className="conversation">
         {turns.length === 0 && (
           <div className="empty-chat">
-            <div className="agent-mark">L</div>
-            <h3>我会先找证据，再回答</h3>
-            <p>
-              你可以问整体内容、某个章节、这一刻发生了什么，或暂停后询问当前帧。
-            </p>
+            <h3>向视频提问</h3>
+            <p>可询问全片、当前章节或画面内容。</p>
             {overview.summary && (
-              <section className="prepared-overview">
-                <strong>视频速览</strong>
+              <details className="prepared-overview">
+                <summary>视频速览</summary>
                 <p>{overview.summary}</p>
                 {overview.questions.map((item) => (
                   <details key={item.question}>
@@ -233,7 +224,7 @@ export function ChatPanel({
                     </button>
                   </details>
                 ))}
-              </section>
+              </details>
             )}
             <div className="quick-questions">
               {QUICK_QUESTIONS.map((question) => (
@@ -385,10 +376,10 @@ export function ChatPanel({
             type="checkbox"
           />
           <span>联网补充回答</span>
-          <small>勾选后本次问答一定调用 Search MCP，并展示来源</small>
+          <small>需要外部资料时启用</small>
         </label>
         <div className="composer-footer">
-          <span>回答将附带时间戳和视频内证据</span>
+          <span />
           <button disabled={!video || !query.trim() || busy} type="submit">
             {busy ? "调查中" : "发送"} <b>↗</b>
           </button>

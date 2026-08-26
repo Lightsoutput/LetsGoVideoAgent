@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from lets_go_video_agent.agents.roles.script_agents import resolve_skill_characters
 from lets_go_video_agent.agents.roles.skill_builder import SkillBuilderAgent, SkillSampleProfile
 from lets_go_video_agent.application.services import VideoService
 from lets_go_video_agent.application.skill_projects import SkillProjectService
@@ -77,6 +78,21 @@ def test_skill_essence_does_not_copy_one_conclusion_into_every_dimension() -> No
     assert normalized["narration_copywriting"] == []
     assert normalized["storytelling_engine"] == []
     assert any("尚未形成相互独立" in item for item in normalized["confidence_notes"])
+
+
+def test_script_character_resolution_uses_skill_roster_for_generic_friend() -> None:
+    _, _, content, _ = SkillBuilderAgent._fallback(
+        samples=[SkillSampleProfile(video_id=str(DEMO_VIDEO_ID), title="Zc 的日常")],
+        user_goal="提炼人物关系",
+        display_name="人物故事",
+    )
+    content.category_profile.recurring_characters = ["Zc", "南山", "北海"]
+    content.category_profile.character_relationships = ["Zc、南山、北海是固定朋友组合"]
+
+    resolved, roster = resolve_skill_characters("Zc 和朋友去露营", content)
+
+    assert roster[:3] == ["Zc", "南山", "北海"]
+    assert resolved == "Zc 和南山、北海去露营"
 
 
 def test_skill_essence_redistributes_mixed_conclusions_without_emptying_dimensions() -> None:
@@ -356,3 +372,29 @@ async def test_skill_project_persists_batch_items_and_exposes_agent_work(tmp_pat
     restored = InMemoryStore(skill_catalog_path=tmp_path / "catalog.json")
     assert len(await restored.list_skill_projects()) == 1
     assert len(await restored.list_skill_project_items(workspace.project.id)) == 2
+
+
+@pytest.mark.asyncio
+async def test_independent_skill_drafts_receive_distinct_saved_names(tmp_path: Path) -> None:
+    store = InMemoryStore(skill_catalog_path=tmp_path / "catalog.json")
+    await seed_demo(store)
+    service = SkillStudioService(
+        store=store,
+        builder=SkillBuilderAgent(),
+        validator=SkillPolicyValidator(),
+        artifact_root=tmp_path / "generated",
+    )
+
+    first = await service.generate(
+        video_ids=[DEMO_VIDEO_ID],
+        user_goal="提炼故事内容规律",
+        display_name="故事 Skill",
+    )
+    second = await service.generate(
+        video_ids=[DEMO_VIDEO_ID],
+        user_goal="提炼故事内容规律",
+        display_name="故事 Skill",
+    )
+
+    assert first.skill.display_name == "故事 Skill"
+    assert second.skill.display_name != first.skill.display_name

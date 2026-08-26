@@ -3,9 +3,611 @@
   "info": {
     "title": "LetsGoVideoAgent API",
     "summary": "Evidence-first general video understanding agent",
-    "version": "0.1.0"
+    "version": "1.1.0"
   },
   "paths": {
+    "/api/v1/script-projects": {
+      "get": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "List Script Projects",
+        "operationId": "list_script_projects_api_v1_script_projects_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptProjectListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Create Script Project",
+        "operationId": "create_script_project_api_v1_script_projects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScriptProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptWorkspace"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/script-title-suggestions": {
+      "post": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Suggest Script Titles",
+        "operationId": "suggest_script_titles_api_v1_script_title_suggestions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptTitleSuggestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptTitleSuggestionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/script-projects/{project_id}": {
+      "get": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Get Script Project",
+        "operationId": "get_script_project_api_v1_script_projects__project_id__get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptWorkspace"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Update Script Project",
+        "operationId": "update_script_project_api_v1_script_projects__project_id__patch",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateScriptProjectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptWorkspace"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Delete Script Project",
+        "operationId": "delete_script_project_api_v1_script_projects__project_id__delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/script-projects/{project_id}/outline": {
+      "post": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Plan Script Outline",
+        "operationId": "plan_script_outline_api_v1_script_projects__project_id__outline_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptWorkspace"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Update Script Outline",
+        "operationId": "update_script_outline_api_v1_script_projects__project_id__outline_patch",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateScriptOutlineRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptWorkspace"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/script-projects/{project_id}/outline/revise": {
+      "post": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Revise Script Outline",
+        "operationId": "revise_script_outline_api_v1_script_projects__project_id__outline_revise_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviseScriptOutlineRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptWorkspace"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/script-projects/{project_id}/drafts": {
+      "post": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Generate Script Draft",
+        "operationId": "generate_script_draft_api_v1_script_projects__project_id__drafts_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateScriptDraftRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptWorkspace"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/script-projects/{project_id}/drafts/{version}": {
+      "patch": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Update Script Draft",
+        "operationId": "update_script_draft_api_v1_script_projects__project_id__drafts__version__patch",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateScriptDraftRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptWorkspace"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Delete Script Draft",
+        "operationId": "delete_script_draft_api_v1_script_projects__project_id__drafts__version__delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptWorkspace"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/script-projects/{project_id}/drafts/{version}/export": {
+      "get": {
+        "tags": [
+          "scripts"
+        ],
+        "summary": "Export Script Draft",
+        "operationId": "export_script_draft_api_v1_script_projects__project_id__drafts__version__export_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(markdown|json)$",
+              "default": "markdown",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "tags": [
@@ -1942,6 +2544,63 @@
         ],
         "title": "Body_upload_video_api_v1_videos_uploads_post"
       },
+      "CreateScriptProjectRequest": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "video_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Title"
+          },
+          "idea": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 2,
+            "title": "Idea"
+          },
+          "skill_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Skill Id"
+          },
+          "skill_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill Version"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/ScriptBrief"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "idea",
+          "skill_id"
+        ],
+        "title": "CreateScriptProjectRequest"
+      },
       "CreateSkillProjectRequest": {
         "properties": {
           "name": {
@@ -2175,6 +2834,25 @@
           "timestamp_ms"
         ],
         "title": "FrameTarget"
+      },
+      "GenerateScriptDraftRequest": {
+        "properties": {
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "GenerateScriptDraftRequest"
       },
       "GenerateSkillRequest": {
         "properties": {
@@ -3022,6 +3700,25 @@
         "title": "RegenerateSkillRequest",
         "description": "基于项目最新样本为已有 Skill 生成新的草案版本。"
       },
+      "ReviseScriptOutlineRequest": {
+        "properties": {
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReviseScriptOutlineRequest"
+      },
       "RollbackSkillRequest": {
         "properties": {
           "version": {
@@ -3152,6 +3849,665 @@
         ],
         "title": "RuntimeComponentResponse",
         "description": "状态机可视化所需的运行组件快照，不包含任何凭据。"
+      },
+      "ScriptAgentSnapshot": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "avatar": {
+            "type": "string",
+            "title": "Avatar"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "idle"
+          },
+          "progress": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Progress",
+            "default": 0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "等待任务"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "name",
+          "role",
+          "avatar"
+        ],
+        "title": "ScriptAgentSnapshot"
+      },
+      "ScriptBlock": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Index"
+          },
+          "outline_section_index": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Outline Section Index",
+            "default": 1
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Purpose"
+          },
+          "start_seconds": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Start Seconds"
+          },
+          "end_seconds": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "End Seconds"
+          },
+          "narration_or_dialogue": {
+            "type": "string",
+            "maxLength": 6000,
+            "minLength": 1,
+            "title": "Narration Or Dialogue"
+          },
+          "visual_direction": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Visual Direction"
+          },
+          "shot_type": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Shot Type",
+            "default": "中景"
+          },
+          "camera_movement": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Camera Movement",
+            "default": "固定机位"
+          },
+          "on_screen_text": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "On Screen Text",
+            "default": ""
+          },
+          "content_flag": {
+            "type": "string",
+            "pattern": "^(creative|sourced|verify)$",
+            "title": "Content Flag",
+            "default": "creative"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "index",
+          "title",
+          "purpose",
+          "start_seconds",
+          "end_seconds",
+          "narration_or_dialogue",
+          "visual_direction"
+        ],
+        "title": "ScriptBlock"
+      },
+      "ScriptBrief": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Platform",
+            "default": "B站"
+          },
+          "target_duration_seconds": {
+            "type": "integer",
+            "maximum": 3600.0,
+            "minimum": 15.0,
+            "title": "Target Duration Seconds",
+            "default": 180
+          },
+          "goal": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Goal",
+            "default": "讲清楚一个有价值的主题"
+          },
+          "audience": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Audience",
+            "default": "泛兴趣用户"
+          },
+          "tone": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Tone",
+            "default": "轻松"
+          },
+          "format": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Format",
+            "default": "单人口播"
+          },
+          "creativity": {
+            "type": "string",
+            "pattern": "^(conservative|balanced|creative|exploratory)$",
+            "title": "Creativity",
+            "default": "balanced"
+          },
+          "must_include": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Must Include"
+          },
+          "avoid": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Avoid"
+          },
+          "allow_web_search": {
+            "type": "boolean",
+            "title": "Allow Web Search",
+            "default": false
+          },
+          "max_tokens": {
+            "type": "integer",
+            "maximum": 20000.0,
+            "minimum": 1000.0,
+            "title": "Max Tokens",
+            "default": 8000
+          },
+          "max_cost_usd": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Max Cost Usd",
+            "default": 0.08
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ScriptBrief"
+      },
+      "ScriptDraft": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ScriptDraftStatus"
+          },
+          "outline": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptOutlineSection"
+            },
+            "type": "array",
+            "maxItems": 24,
+            "title": "Outline"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptBlock"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Blocks"
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScriptValidationReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "change_summary": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Change Summary",
+            "default": "初始结构提案"
+          },
+          "overall_note": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Overall Note",
+            "default": ""
+          },
+          "trace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trace Id"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/ModelUsage"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project_id",
+          "version",
+          "status"
+        ],
+        "title": "ScriptDraft"
+      },
+      "ScriptDraftStatus": {
+        "type": "string",
+        "enum": [
+          "outline",
+          "reviewed",
+          "needs_attention"
+        ],
+        "title": "ScriptDraftStatus"
+      },
+      "ScriptOutlineSection": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Index"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Purpose"
+          },
+          "estimated_seconds": {
+            "type": "integer",
+            "maximum": 1800.0,
+            "minimum": 1.0,
+            "title": "Estimated Seconds"
+          },
+          "key_points": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Key Points"
+          },
+          "user_note": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "User Note",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "index",
+          "title",
+          "purpose",
+          "estimated_seconds"
+        ],
+        "title": "ScriptOutlineSection"
+      },
+      "ScriptProject": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "video_title": {
+            "type": "string",
+            "maxLength": 160,
+            "title": "Video Title",
+            "default": ""
+          },
+          "idea": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 2,
+            "title": "Idea"
+          },
+          "source_skill_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Skill Id"
+          },
+          "source_skill_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Source Skill Version"
+          },
+          "source_skill_name": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Source Skill Name"
+          },
+          "brief": {
+            "$ref": "#/components/schemas/ScriptBrief"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ScriptProjectStatus",
+            "default": "brief"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "idea",
+          "source_skill_id",
+          "source_skill_version",
+          "source_skill_name"
+        ],
+        "title": "ScriptProject"
+      },
+      "ScriptProjectListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptProject"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ScriptProjectListResponse"
+      },
+      "ScriptProjectStatus": {
+        "type": "string",
+        "enum": [
+          "brief",
+          "outline_ready",
+          "draft_ready"
+        ],
+        "title": "ScriptProjectStatus"
+      },
+      "ScriptTitleSuggestionRequest": {
+        "properties": {
+          "skill_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Skill Id"
+          },
+          "skill_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill Version"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "idea": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 2,
+            "title": "Idea"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "skill_id",
+          "idea"
+        ],
+        "title": "ScriptTitleSuggestionRequest"
+      },
+      "ScriptTitleSuggestionResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "references": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "References"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ScriptTitleSuggestionResponse"
+      },
+      "ScriptValidationReport": {
+        "properties": {
+          "overall_score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Overall Score"
+          },
+          "goal_coverage": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Goal Coverage"
+          },
+          "skill_alignment": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Skill Alignment"
+          },
+          "factuality": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Factuality"
+          },
+          "shootability": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Shootability"
+          },
+          "originality": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Originality"
+          },
+          "duration_fit": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Duration Fit"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "hard_errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Hard Errors"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Warnings"
+          },
+          "strengths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Strengths"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "overall_score",
+          "goal_coverage",
+          "skill_alignment",
+          "factuality",
+          "shootability",
+          "originality",
+          "duration_fit",
+          "passed"
+        ],
+        "title": "ScriptValidationReport"
+      },
+      "ScriptWorkspace": {
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/ScriptProject"
+          },
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptDraft"
+            },
+            "type": "array",
+            "title": "Drafts"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptAgentSnapshot"
+            },
+            "type": "array",
+            "title": "Agents"
+          },
+          "recent_logs": {
+            "items": {
+              "$ref": "#/components/schemas/TraceEvent"
+            },
+            "type": "array",
+            "title": "Recent Logs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "project"
+        ],
+        "title": "ScriptWorkspace"
       },
       "SemanticEvent": {
         "properties": {
@@ -3480,6 +4836,30 @@
             "type": "array",
             "maxItems": 20,
             "title": "Narrative Patterns"
+          },
+          "title_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "title": "Title Patterns"
+          },
+          "recurring_characters": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "title": "Recurring Characters"
+          },
+          "character_relationships": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "title": "Character Relationships"
           },
           "visual_language": {
             "items": {
@@ -5202,6 +6582,66 @@
           "items"
         ],
         "title": "TraceEventsResponse"
+      },
+      "UpdateScriptDraftRequest": {
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptBlock"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Blocks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "blocks"
+        ],
+        "title": "UpdateScriptDraftRequest"
+      },
+      "UpdateScriptOutlineRequest": {
+        "properties": {
+          "outline": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptOutlineSection"
+            },
+            "type": "array",
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Outline"
+          },
+          "overall_note": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Overall Note",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "outline"
+        ],
+        "title": "UpdateScriptOutlineRequest"
+      },
+      "UpdateScriptProjectRequest": {
+        "properties": {
+          "video_title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Video Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "video_title"
+        ],
+        "title": "UpdateScriptProjectRequest"
       },
       "UploadSource": {
         "properties": {

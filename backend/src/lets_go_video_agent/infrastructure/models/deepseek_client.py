@@ -157,21 +157,21 @@ class DeepSeekClient:
             + Decimal(output) * self._prices.output
         ) / million
         record = {
-                "timestamp": datetime.now(UTC).isoformat(),
-                "provider": "deepseek",
-                "model": body.get("model", self.model),
-                "purpose": purpose,
-                "video_id": video_id,
-                "trace_id": trace_id,
-                "task_id": task_id,
-                "agent_id": agent_id,
-                "cache_hit_input_tokens": hit,
-                "cache_miss_input_tokens": miss,
-                "output_tokens": output,
-                "total_tokens": int(usage.get("total_tokens") or prompt + output),
-                "cost_cny": str(cost.quantize(Decimal("0.000000001"))),
-                "pricing_source": "DeepSeek official V4 Flash pricing",
-            }
+            "timestamp": datetime.now(UTC).isoformat(),
+            "provider": "deepseek",
+            "model": body.get("model", self.model),
+            "purpose": purpose,
+            "video_id": video_id,
+            "trace_id": trace_id,
+            "task_id": task_id,
+            "agent_id": agent_id,
+            "cache_hit_input_tokens": hit,
+            "cache_miss_input_tokens": miss,
+            "output_tokens": output,
+            "total_tokens": int(usage.get("total_tokens") or prompt + output),
+            "cost_cny": str(cost.quantize(Decimal("0.000000001"))),
+            "pricing_source": "DeepSeek official V4 Flash pricing",
+        }
         await self._ledger.record(
             record,
             UsageEvent(
@@ -252,10 +252,9 @@ def _record_cost_cny(record: dict[str, Any]) -> Decimal:
     input_tokens = int(record.get("input_tokens") or 0)
     output_tokens = int(record.get("output_tokens") or 0)
     # Qwen/Qwen3-VL-32B-Instruct：输入 1 元/M tokens，输出 4 元/M tokens。
-    return (
-        Decimal(input_tokens) * Decimal("1")
-        + Decimal(output_tokens) * Decimal("4")
-    ) / Decimal("1000000")
+    return (Decimal(input_tokens) * Decimal("1") + Decimal(output_tokens) * Decimal("4")) / Decimal(
+        "1000000"
+    )
 
 
 def _optional_uuid(value: object) -> UUID | None:

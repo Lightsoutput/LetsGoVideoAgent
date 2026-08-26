@@ -13,6 +13,7 @@ backend/.venv/
 # Node.js / Next.js
 node_modules/
 .next/
+.next-dev/
 out/
 coverage/
 *.tsbuildinfo

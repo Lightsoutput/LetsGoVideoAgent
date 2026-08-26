@@ -12,6 +12,9 @@ export const AGENT_CATALOG: Record<string, { number: string; name: string; role:
   evidence_verifier: { number: "A10", name: "小证", role: "证据核验" },
   web_research_agent: { number: "A11", name: "小搜", role: "联网研究" },
   recovery_agent: { number: "A12", name: "小修", role: "异常恢复" },
+  script_brief_planner: { number: "A13", name: "小纲", role: "脚本策划" },
+  script_writer: { number: "A14", name: "小写", role: "脚本创作" },
+  script_reviewer: { number: "A15", name: "小审", role: "脚本评估" },
 };
 
 export function agentLabel(agentId: string | null) {

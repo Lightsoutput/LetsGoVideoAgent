@@ -12,6 +12,10 @@ import type {
   SkillDetail,
   SkillProject,
   SkillProjectWorkspace,
+  ScriptBrief,
+  ScriptDraft,
+  ScriptProject,
+  ScriptWorkspace,
 } from "@/lib/api/types";
 
 export const API_BASE =
@@ -295,4 +299,139 @@ export function getTimelineSnapshotUrl(
   if (!snapshotKey?.startsWith("frames/")) return null;
   const filename = snapshotKey.split("/").at(-1);
   return filename ? `${API_BASE}/videos/${videoId}/frames/${filename}` : null;
+}
+
+export async function listScriptProjects(): Promise<ScriptProject[]> {
+  const data = await request<{ items: ScriptProject[] }>("/script-projects");
+  return data.items;
+}
+
+export async function createScriptProject(input: {
+  title: string;
+  videoTitle: string;
+  idea: string;
+  skillId: string;
+  skillVersion?: number;
+  brief: ScriptBrief;
+}): Promise<ScriptWorkspace> {
+  return request<ScriptWorkspace>("/script-projects", {
+    method: "POST",
+    body: JSON.stringify({
+      title: input.title,
+      video_title: input.videoTitle,
+      idea: input.idea,
+      skill_id: input.skillId,
+      skill_version: input.skillVersion ?? null,
+      brief: input.brief,
+    }),
+  });
+}
+
+export async function suggestScriptTitles(input: {
+  skillId: string;
+  skillVersion?: number;
+  projectId?: string;
+  idea: string;
+}): Promise<{ items: string[]; references: string[] }> {
+  const send = (includeProject: boolean) => request<{ items: string[]; references?: string[] }>(
+    "/script-title-suggestions",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        skill_id: input.skillId,
+        skill_version: input.skillVersion ?? null,
+        ...(includeProject && input.projectId ? { project_id: input.projectId } : {}),
+        idea: input.idea,
+      }),
+    },
+  );
+  try {
+    const data = await send(true);
+    return { items: data.items, references: data.references ?? [] };
+  } catch (reason) {
+    if (!(reason instanceof ApiError) || reason.status !== 422 || !input.projectId) throw reason;
+    const legacy = await send(false);
+    return { items: legacy.items, references: legacy.references ?? [] };
+  }
+}
+
+export async function getScriptProject(projectId: string): Promise<ScriptWorkspace> {
+  return request<ScriptWorkspace>(`/script-projects/${projectId}`);
+}
+
+export async function updateScriptProjectTitle(
+  projectId: string,
+  videoTitle: string,
+): Promise<ScriptWorkspace> {
+  return request<ScriptWorkspace>(`/script-projects/${projectId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ video_title: videoTitle }),
+  });
+}
+
+export async function deleteScriptProject(projectId: string): Promise<void> {
+  return request<void>(`/script-projects/${projectId}`, { method: "DELETE" });
+}
+
+export async function planScriptOutline(projectId: string): Promise<ScriptWorkspace> {
+  return request<ScriptWorkspace>(`/script-projects/${projectId}/outline`, { method: "POST" });
+}
+
+export async function updateScriptOutline(
+  projectId: string,
+  outline: ScriptDraft["outline"],
+  overallNote: string,
+): Promise<ScriptWorkspace> {
+  return request<ScriptWorkspace>(`/script-projects/${projectId}/outline`, {
+    method: "PATCH",
+    body: JSON.stringify({ outline, overall_note: overallNote }),
+  });
+}
+
+export async function reviseScriptOutline(
+  projectId: string,
+  instruction: string,
+): Promise<ScriptWorkspace> {
+  return request<ScriptWorkspace>(`/script-projects/${projectId}/outline/revise`, {
+    method: "POST",
+    body: JSON.stringify({ instruction: instruction.trim() }),
+  });
+}
+
+export async function generateScriptDraft(
+  projectId: string,
+  instruction?: string,
+): Promise<ScriptWorkspace> {
+  return request<ScriptWorkspace>(`/script-projects/${projectId}/drafts`, {
+    method: "POST",
+    body: JSON.stringify({ instruction: instruction?.trim() || null }),
+  });
+}
+
+export async function updateScriptDraft(
+  projectId: string,
+  version: number,
+  blocks: ScriptDraft["blocks"],
+): Promise<ScriptWorkspace> {
+  return request<ScriptWorkspace>(`/script-projects/${projectId}/drafts/${version}`, {
+    method: "PATCH",
+    body: JSON.stringify({ blocks }),
+  });
+}
+
+export async function deleteScriptDraft(
+  projectId: string,
+  version: number,
+): Promise<ScriptWorkspace> {
+  return request<ScriptWorkspace>(`/script-projects/${projectId}/drafts/${version}`, {
+    method: "DELETE",
+  });
+}
+
+export function getScriptExportUrl(
+  projectId: string,
+  version: number,
+  format: "markdown" | "json",
+): string {
+  return `${API_BASE}/script-projects/${projectId}/drafts/${version}/export?format=${format}`;
 }

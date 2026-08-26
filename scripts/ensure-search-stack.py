@@ -102,14 +102,14 @@ def _start_searxng() -> tuple[bool, str]:
 
 def _start_mcp() -> tuple[bool, str]:
     if _port_open("127.0.0.1", 8090):
-        return True, "Search MCP 已监听"
+        return False, "端口 8090 已被占用，但 MCP 协议检查失败；请检查占用进程"
     try:
         result = subprocess.run(
             [sys.executable, str(PROJECT_ROOT / "scripts" / "start-search-mcp.py")],
             cwd=PROJECT_ROOT,
             capture_output=True,
             text=True,
-            timeout=12,
+            timeout=30,
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
@@ -131,22 +131,28 @@ async def _real_search() -> bool:
 async def ensure(*, repair_services: bool, verify_search: bool) -> list[LayerStatus]:
     layers: list[LayerStatus] = []
 
+    # 先看实际服务，再判断是否需要 Docker。Docker CLI 的瞬时探测失败不应拖垮
+    # 已经健康的 SearXNG + MCP 链路。
+    searx_ready = _searxng_ready()
     docker_ready = _docker_ready()
     layers.append(
         LayerStatus(
             name="docker_engine",
-            status="ready" if docker_ready else "unavailable",
+            status="ready" if docker_ready else ("not_required" if searx_ready else "unavailable"),
             message=(
                 "Docker Engine 可用"
                 if docker_ready
-                else "Docker Desktop 未启动；请由用户手动启动，本项目不会自动拉起"
+                else (
+                    "Docker 探测不可用，但现有 SearXNG 健康，本次无需操作 Docker"
+                    if searx_ready
+                    else "Docker Desktop 未启动；请先启动 Docker Desktop"
+                )
             ),
         )
     )
-    if not docker_ready:
+    if not docker_ready and not searx_ready:
         return layers
 
-    searx_ready = _searxng_ready()
     start_message = "SearXNG 已运行"
     if not searx_ready and repair_services:
         started, start_message = _start_searxng()
@@ -194,7 +200,12 @@ async def ensure(*, repair_services: bool, verify_search: bool) -> list[LayerSta
 
 
 def _payload(layers: list[LayerStatus]) -> dict[str, object]:
-    status = "ready" if layers and all(item.status == "ready" for item in layers) else "unavailable"
+    healthy_statuses = {"ready", "not_required"}
+    status = (
+        "ready"
+        if layers and all(item.status in healthy_statuses for item in layers)
+        else "unavailable"
+    )
     return {"status": status, "layers": [asdict(item) for item in layers]}
 
 

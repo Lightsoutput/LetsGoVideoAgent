@@ -24,16 +24,12 @@ import type {
   SkillProjectItem,
   SkillProjectWorkspace,
   SkillVersion,
-  Video,
 } from "@/lib/api/types";
 import { agentLabel } from "@/features/observability/agentCatalog";
 
 interface Props {
-  currentVideoId: string | null;
-  onClose: () => void;
   onOpenTrace: (traceId: string) => void;
   open: boolean;
-  videos: Video[];
 }
 
 const STATUS_TEXT = {
@@ -57,6 +53,22 @@ function compactAgentName(agentId: string | null) {
 function formatTimestamp(timestampMs: number) {
   const seconds = Math.max(0, Math.floor(timestampMs / 1000));
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function skillLibraryLabel(skill: Skill, skills: Skill[]) {
+  if (skills.filter((item) => item.display_name === skill.display_name).length < 2) {
+    return skill.display_name;
+  }
+  const created = new Date(skill.created_at);
+  const suffix = Number.isNaN(created.valueOf())
+    ? skill.id.slice(0, 6)
+    : created.toLocaleString("zh-CN", {
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+  return `${skill.display_name} · ${suffix}`;
 }
 
 function ProjectItemCard({
@@ -224,6 +236,11 @@ function SkillReview({
         <h4>辅助类别画像</h4>
         <p><strong>{version.content.category_profile.category_name}</strong> · {version.content.category_profile.style_summary}</p>
         <ul>{version.content.category_profile.narrative_patterns.map((item) => <li key={item}>{item}</li>)}</ul>
+        <h4>标题规律</h4>
+        <ul>{version.content.category_profile.title_patterns.map((item) => <li key={item}>{item}</li>)}</ul>
+        <h4>固定人物与关系</h4>
+        <p>{version.content.category_profile.recurring_characters.join("、") || "未识别到稳定固定人物"}</p>
+        <ul>{version.content.category_profile.character_relationships.map((item) => <li key={item}>{item}</li>)}</ul>
         <h4>装给哪些模型</h4>
         {version.content.runtime_targets.map((target) => (
           <div className="skill-runtime-target" key={target.target_id}>
@@ -263,7 +280,7 @@ function SkillReview({
   );
 }
 
-export function SkillStudio({ onClose, onOpenTrace, open }: Props) {
+export function SkillStudio({ onOpenTrace, open }: Props) {
   const [projects, setProjects] = useState<SkillProject[]>([]);
   const [workspace, setWorkspace] = useState<SkillProjectWorkspace | null>(null);
   const [skills, setSkills] = useState<Skill[]>([]);
@@ -495,10 +512,9 @@ export function SkillStudio({ onClose, onOpenTrace, open }: Props) {
   return (
     <section className="skill-studio skill-project-studio" aria-label="Skill Studio">
       <aside className="skill-project-rail">
-        <button className="skill-back-button" onClick={onClose} type="button">← 返回视频工作台</button>
-        <div className="skill-panel-title"><div><small>DOMAIN WORKSPACE</small><h2>Skill Studio</h2></div></div>
-        <p className="skill-lead">按视频类型建立项目，让样本、Agent 运行和 Skill 版本长期沉淀。</p>
-        <button className="skill-new" onClick={() => setShowCreate((value) => !value)} type="button">＋ 新建垂类项目</button>
+        <div className="skill-panel-title"><div><h2>Skill Studio</h2></div></div>
+        <p className="skill-lead">从同类视频中提炼可复用规则。</p>
+        <button className="skill-new" onClick={() => setShowCreate((value) => !value)} type="button">＋ 新建项目</button>
         {showCreate && (
           <div className="project-create-popover">
             <label>项目名称<input onChange={(event) => setProjectName(event.target.value)} placeholder="例如：Zc故事" value={projectName} /></label>
@@ -520,18 +536,18 @@ export function SkillStudio({ onClose, onOpenTrace, open }: Props) {
 
       <main className="skill-project-main">
         {!workspace ? (
-          <div className="project-welcome"><span>🧭</span><h1>为一类视频建立长期工作区</h1><p>批量加入样本，观察 Agent 团队处理，再把共性沉淀为可审核 Skill。</p><button className="primary-button" onClick={() => setShowCreate(true)} type="button">创建第一个项目</button></div>
+          <div className="project-welcome"><span>◇</span><h1>创建 Skill 项目</h1><p>加入同类视频，提炼并审核可复用规则。</p><button className="primary-button" onClick={() => setShowCreate(true)} type="button">新建项目</button></div>
         ) : (
           <>
             <header className="project-header">
-              <div><small>垂类视频项目</small><h1>{workspace.project.name}</h1><p>{workspace.project.goal}</p></div>
+              <div><h1>{workspace.project.name}</h1><p>{workspace.project.goal}</p></div>
               <div className={`project-live-status ${workspace.project.status}`}><i /><span>{projectStatusText(workspace.project.status)}</span><strong>{workspace.items.length} 条视频</strong></div>
             </header>
 
             <section className="workflow-step-card project-import-section">
               <div className="project-section-title workflow-step-head">
-                <div><small>01 · SAMPLE INTAKE</small><h2>添加同类视频样本</h2></div>
-                <span>每行一个链接 · 已存在的视频直接复用</span>
+                <div><h2>添加视频</h2></div>
+                <span>每行一个链接</span>
               </div>
               <div className="project-import-controls workflow-step-body">
                 <textarea onChange={(event) => setUrls(event.target.value)} placeholder={"https://www.bilibili.com/video/BV...\nhttps://www.bilibili.com/video/BV..."} rows={3} value={urls} />
@@ -540,7 +556,7 @@ export function SkillStudio({ onClose, onOpenTrace, open }: Props) {
             </section>
 
             <section className="workflow-step-card project-pipeline-section">
-              <div className="project-section-title workflow-step-head"><div><small>02 · VIDEO PIPELINE</small><h2>处理并检查样本</h2></div><span>自动刷新 · 详细 Agent 与成本请在运行观测查看</span></div>
+              <div className="project-section-title workflow-step-head"><div><h2>处理进度</h2></div><span>自动刷新</span></div>
               <div className="project-pipeline workflow-step-body">
                 {([
                   ["intake", "待接入", lanes.intake],
@@ -557,8 +573,8 @@ export function SkillStudio({ onClose, onOpenTrace, open }: Props) {
 
             <section className="workflow-step-card skill-workbench">
               <div className="skill-workbench-head workflow-step-head">
-                <div><small>03 · SKILL WORKBENCH</small><h2>选择样本、生成并审核 Skill</h2></div>
-                <span>{skills.length} 个 Skill · {detail?.versions.length ?? 0} 个版本</span>
+                <div><h2>生成与审核</h2></div>
+                <span>{skills.length} 个 Skill</span>
               </div>
               <div className="skill-generation-bar">
                 <div className="skill-generation-summary"><strong>{selectedSampleIds.length}</strong><span>已选 / {readyItems.length} 条可用</span></div>
@@ -579,7 +595,7 @@ export function SkillStudio({ onClose, onOpenTrace, open }: Props) {
               <div className="skill-workbench-body">
                 <aside className="project-skill-library">
                   <header>
-                    <div className="skill-library-title"><strong>独立 Skill</strong><small>编号按创建顺序保持稳定</small></div>
+                    <div className="skill-library-title"><strong>Skill</strong></div>
                     <div className="skill-library-toolbar">
                       <button disabled={orderedSkills.length === 0} onClick={() => setSelectedSkillIds(orderedSkills.map((skill) => skill.id))} type="button">全选</button>
                       {selectedSkillIds.length > 0 && <button onClick={() => setSelectedSkillIds([])} type="button">取消</button>}
@@ -589,10 +605,10 @@ export function SkillStudio({ onClose, onOpenTrace, open }: Props) {
                   <div>
                     {orderedSkills.map((skill, index) => (
                       <div className={`skill-library-row ${detail?.skill.id === skill.id ? "active" : ""}`} data-skill-id={skill.id} key={skill.id}>
-                        <input aria-label={`选择 ${skill.display_name}`} checked={selectedSkillIds.includes(skill.id)} onChange={() => toggleSkillSelection(skill.id)} type="checkbox" />
+                        <input aria-label={`选择 ${skillLibraryLabel(skill, orderedSkills)}`} checked={selectedSkillIds.includes(skill.id)} onChange={() => toggleSkillSelection(skill.id)} type="checkbox" />
                         <button className="skill-library-open" onClick={() => void openSkill(skill.id)} type="button">
                           <b>{String(index + 1).padStart(2, "0")}</b>
-                          <span><strong>{skill.display_name}</strong><small>{skill.status === "published" ? `已发布 · v${skill.active_version}` : "独立草案 · 点击预览"}</small></span>
+                          <span><strong>{skillLibraryLabel(skill, orderedSkills)}</strong><small>{skill.status === "published" ? `已发布 · v${skill.active_version}` : "独立草案 · 点击预览"}</small></span>
                         </button>
                         <button aria-label={`删除 ${skill.display_name}`} className="skill-library-delete" disabled={busy} onClick={() => void removeSkills([skill.id])} title="删除这个 Skill" type="button">×</button>
                       </div>

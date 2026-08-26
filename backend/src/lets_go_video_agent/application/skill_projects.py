@@ -156,9 +156,7 @@ class SkillProjectService:
             model_routes=self._model_routes,
         )
 
-    async def _cost_summary(
-        self, items: Sequence[SkillProjectItem]
-    ) -> SkillProjectCostSummary:
+    async def _cost_summary(self, items: Sequence[SkillProjectItem]) -> SkillProjectCostSummary:
         events = []
         seen = set()
         title_by_id = {item.video_id: item.title for item in items if item.video_id}
@@ -350,9 +348,7 @@ class SkillProjectService:
             ProcessingStatus.FAILED: SkillProjectItemStatus.FAILED,
         }[run.status]
         running_tasks = [task for task in run.agent_tasks if task.status == "running"]
-        current_agent = (
-            running_tasks[0].agent_id if running_tasks else STAGE_AGENT.get(run.stage)
-        )
+        current_agent = running_tasks[0].agent_id if running_tasks else STAGE_AGENT.get(run.stage)
         next_message = (
             "；".join(
                 f"{task.agent_number} {task.display_name}：{task.message}"
@@ -408,8 +404,7 @@ class SkillProjectService:
             (
                 item
                 for item in artifacts
-                if item.kind is TimelineKind.VISUAL
-                and "representative-frame" in item.tags
+                if item.kind is TimelineKind.VISUAL and "representative-frame" in item.tags
             ),
             key=lambda item: item.time_range.start_ms,
         )[:8]
@@ -565,7 +560,8 @@ class SkillProjectService:
         if any(item.status is SkillProjectItemStatus.FAILED for item in items):
             return SkillProjectStatus.ATTENTION
         if any(
-            item.status in {
+            item.status
+            in {
                 SkillProjectItemStatus.QUEUED,
                 SkillProjectItemStatus.IMPORTING,
                 SkillProjectItemStatus.PROCESSING,

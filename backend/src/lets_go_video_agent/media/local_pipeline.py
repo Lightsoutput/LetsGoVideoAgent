@@ -1219,9 +1219,7 @@ class LocalProcessingManager:
     ) -> None:
         """细粒度刷新 Agent 工位；线程回调也只写当前运行对象的原子字段。"""
 
-        agent_task = next(
-            (item for item in run.agent_tasks if item.agent_id == agent_id), None
-        )
+        agent_task = next((item for item in run.agent_tasks if item.agent_id == agent_id), None)
         if agent_task is None:
             agent_task = self._new_agent_task(agent_id)
             run.agent_tasks.append(agent_task)

@@ -8,6 +8,12 @@ from pydantic import Field
 from lets_go_video_agent.domain.common import DomainModel
 from lets_go_video_agent.domain.observability import TraceEvent, UsageEvent
 from lets_go_video_agent.domain.qa import GlobalTarget, QuestionTarget
+from lets_go_video_agent.domain.script import (
+    ScriptBlock,
+    ScriptBrief,
+    ScriptOutlineSection,
+    ScriptProject,
+)
 from lets_go_video_agent.domain.semantic import NarrativeContext, SemanticEvent
 from lets_go_video_agent.domain.skill import Skill, SkillProject
 from lets_go_video_agent.domain.timeline import TimelineArtifact
@@ -84,6 +90,52 @@ class AddSkillProjectUrlsRequest(DomainModel):
 
 class AttachProjectSkillRequest(DomainModel):
     skill_id: UUID
+
+
+class ScriptProjectListResponse(DomainModel):
+    items: list[ScriptProject]
+
+
+class CreateScriptProjectRequest(DomainModel):
+    title: str = Field(min_length=1, max_length=160)
+    video_title: str | None = Field(default=None, min_length=1, max_length=160)
+    idea: str = Field(min_length=2, max_length=3_000)
+    skill_id: UUID
+    skill_version: int | None = Field(default=None, ge=1)
+    brief: ScriptBrief = Field(default_factory=ScriptBrief)
+
+
+class UpdateScriptProjectRequest(DomainModel):
+    video_title: str = Field(min_length=1, max_length=160)
+
+
+class GenerateScriptDraftRequest(DomainModel):
+    instruction: str | None = Field(default=None, max_length=2_000)
+
+
+class ScriptTitleSuggestionRequest(DomainModel):
+    skill_id: UUID
+    skill_version: int | None = Field(default=None, ge=1)
+    project_id: UUID | None = None
+    idea: str = Field(min_length=2, max_length=3_000)
+
+
+class ScriptTitleSuggestionResponse(DomainModel):
+    items: list[str]
+    references: list[str] = Field(default_factory=list)
+
+
+class UpdateScriptOutlineRequest(DomainModel):
+    outline: list[ScriptOutlineSection] = Field(min_length=1, max_length=24)
+    overall_note: str = Field(default="", max_length=2_000)
+
+
+class ReviseScriptOutlineRequest(DomainModel):
+    instruction: str | None = Field(default=None, max_length=2_000)
+
+
+class UpdateScriptDraftRequest(DomainModel):
+    blocks: list[ScriptBlock] = Field(min_length=1, max_length=40)
 
 
 class TimelineResponse(DomainModel):

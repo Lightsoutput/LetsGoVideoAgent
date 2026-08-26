@@ -7,6 +7,7 @@ from uuid import UUID
 from lets_go_video_agent.domain.observability import TraceEvent, UsageEvent
 from lets_go_video_agent.domain.processing import ProcessingRun
 from lets_go_video_agent.domain.qa import Answer, Question, QuestionTarget
+from lets_go_video_agent.domain.script import ScriptDraft, ScriptProject
 from lets_go_video_agent.domain.semantic import NarrativeContext, SemanticEvent
 from lets_go_video_agent.domain.skill import (
     Skill,
@@ -158,9 +159,25 @@ class SkillRepository(Protocol):
 
     async def get_skill_project_item(self, item_id: UUID) -> SkillProjectItem | None: ...
 
-    async def list_skill_project_items(
-        self, project_id: UUID
-    ) -> Sequence[SkillProjectItem]: ...
+    async def list_skill_project_items(self, project_id: UUID) -> Sequence[SkillProjectItem]: ...
+
+
+class ScriptRepository(Protocol):
+    async def upsert_script_project(self, project: ScriptProject) -> None: ...
+
+    async def get_script_project(self, project_id: UUID) -> ScriptProject | None: ...
+
+    async def list_script_projects(self) -> Sequence[ScriptProject]: ...
+
+    async def delete_script_project(self, project_id: UUID) -> None: ...
+
+    async def add_script_draft(self, draft: ScriptDraft) -> None: ...
+
+    async def get_script_draft(self, project_id: UUID, version: int) -> ScriptDraft | None: ...
+
+    async def list_script_drafts(self, project_id: UUID) -> Sequence[ScriptDraft]: ...
+
+    async def delete_script_draft(self, project_id: UUID, version: int) -> None: ...
 
 
 class AppStore(
@@ -172,6 +189,7 @@ class AppStore(
     SemanticRepository,
     ObservabilityRepository,
     SkillRepository,
+    ScriptRepository,
     Protocol,
 ):
     """应用使用的组合仓库契约，memory 与 mysql 必须具有相同语义。"""

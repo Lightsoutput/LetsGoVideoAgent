@@ -12,6 +12,8 @@ def test_mysql_schema_contains_p0_source_of_truth_tables() -> None:
         "narrative_contexts",
         "processing_jobs",
         "questions",
+        "script_drafts",
+        "script_projects",
         "semantic_events",
         "skill_bindings",
         "skill_project_items",

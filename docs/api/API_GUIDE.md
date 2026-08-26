@@ -154,19 +154,25 @@ refine     = 按用户意见修改同一个 Skill，形成 v2/v3
 regenerate = 给同一个 Skill 换样本重新归纳，形成新版本
 ```
 
-## 9. v1.1 计划接口：视频脚本生成
+## 9. v1.1 Script Studio
 
-以下接口是路线图，当前 OpenAPI 中尚不存在：
+| 方法与路径 | 用途 | 关键输入 |
+| --- | --- | --- |
+| `GET /script-projects` | 获取脚本项目列表。 | 无。 |
+| `POST /script-title-suggestions` | 提纲生成后，同时返回 Skill 原样本视频标题与按其系列前缀、分隔符、标点和长度生成的建议。 | `skill_id`、`idea`、可选 `skill_version` / `project_id`。响应中的 `references` 是原视频标题，`items` 是结合当前提纲生成的新建议；失败不阻止项目/提纲创建。 |
+| `POST /script-projects` | 锁定一个已发布 Skill 版本并创建脚本项目。 | 内部项目名 `title`、`idea`、`skill_id`、可选 `video_title` / `skill_version`、`brief`。未传视频标题时暂用项目名占位。 |
+| `GET /script-projects/{project_id}` | 获取脚本、全部版本、A13–A15 状态与最近 Trace。 | 脚本项目 UUID。 |
+| `PATCH /script-projects/{project_id}` | 独立保存用户从提纲页选择或自定义的视频标题，不覆盖内部项目名。 | `video_title`。 |
+| `DELETE /script-projects/{project_id}` | 删除脚本项目及其全部草案版本。 | 破坏性操作，前端必须二次确认。 |
+| `POST /script-projects/{project_id}/outline` | A13 根据创意、预设和 Skill 生成独立提纲。 | 项目 UUID。 |
+| `PATCH /script-projects/{project_id}/outline` | 保存逐段正文、逐段批注与整体改进建议。 | `outline`、`overall_note`。 |
+| `POST /script-projects/{project_id}/outline/revise` | 先保存编辑，再让 A13 按逐段批注和整体建议真正重写提纲。 | 可选 `instruction`；仅使用已保存批注时可传空对象，返回更新后的完整工作区。 |
+| `POST /script-projects/{project_id}/drafts` | A14 生成角色对白、分镜、景别和运镜，A15 随后评估；再次调用形成新脚本版本。 | 可选 `instruction`。 |
+| `PATCH /script-projects/{project_id}/drafts/{version}` | 直接保存当前成稿的口播、分镜、景别和运镜修改，并重新执行确定性评估。 | `blocks`。 |
+| `DELETE /script-projects/{project_id}/drafts/{version}` | 只删除一个提纲或一个脚本版本，保留项目和其他版本。 | 项目 UUID 与内部产物版本号。 |
+| `GET /script-projects/{project_id}/drafts/{version}/export` | 导出版本化脚本。 | `format=markdown` 或 `json`。 |
 
-| 计划接口 | 目的 |
-| --- | --- |
-| `POST /script-projects` | 创建脚本项目，保存主题、目标平台、时长、受众和所选 Skill 版本。 |
-| `POST /script-projects/{id}/drafts` | 根据创意简述和预设生成脚本 v1。 |
-| `POST /script-projects/{id}/drafts/{version}/refine` | 根据自然语言修改，形成 v2/v3。 |
-| `POST /script-projects/{id}/drafts/{version}/evaluate` | 做事实、结构、风格、可拍摄性、成本和原创性检查。 |
-| `GET /script-projects/{id}/exports/{format}` | 导出 Markdown、JSON、字幕或分镜表。 |
-
-这些接口实现时必须新增 Pydantic Schema、API 集成测试、OpenAPI 快照和本文说明；不得把脚本草案塞进现有 `SkillContent` 字段。
+创建时只接受已发布 Skill。`brief.max_tokens` 与 `max_cost_usd` 会和系统硬上限取交集，前端传入更大值不会扩大权限或预算。提纲与全文分两次调用：提纲在 UI 中不占脚本版本号，确认后才生成“脚本 1”。手工保存的提纲总时长必须严格等于项目目标时长；仍有未应用批注时不能直接生成成稿。A13/A14 会读取 Skill 的 `title_patterns`、`recurring_characters` 与 `character_relationships`，把“朋友”等泛称落到已知人物。逐段批注和整体建议先由 A13 修订提纲，不得原样进入对白。完整脚本按 `outline_section_index` 将每个章节拆成多个镜头块，保存自然的 `角色名：台词`、画面、景别、运镜、屏幕文字、时间和 `creative/sourced/verify` 标记，不写回 `SkillContent`。A14 输出在持久化和展示前都执行对白格式/元指令过滤；读取旧稿时若识别到历史遗留的风格说明或剧本描述，会自动生成合规对白替换。A15 会结合对白字数与语速检查内容密度，并检查镜头排序、重叠、空档和越界；严重欠时长或过密属于硬错误，不能被其他分项平均成“通过”。
 
 ## 10. 常见错误
 

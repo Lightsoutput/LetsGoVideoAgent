@@ -275,10 +275,13 @@ class QAInvestigator:
             )
             for index, item in enumerate(evidence)
         )
-        web_text = "\n".join(
-            f"[W{index}] {item.title} | {item.content[:900]} | {item.url}"
-            for index, item in enumerate(web_sources)
-        ) or "未启用联网补充"
+        web_text = (
+            "\n".join(
+                f"[W{index}] {item.title} | {item.content[:900]} | {item.url}"
+                for index, item in enumerate(web_sources)
+            )
+            or "未启用联网补充"
+        )
         summary_rules = (
             "这是全片总结任务。必须覆盖视频开头、中段、后段；先说明视频对象与核心目的，再按内容结构"
             "列出关键主题或建议并解释其含义。若视频声称有固定数量的要点（例如7条），应尽量逐项还原，"

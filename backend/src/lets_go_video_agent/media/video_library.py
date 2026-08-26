@@ -192,7 +192,7 @@ def _media_type(suffix: str) -> str:
 
 def _safe_component(value: str, *, fallback: str, limit: int) -> str:
     cleaned = _WINDOWS_ILLEGAL.sub("_", " ".join(value.split())).strip(" ._")
-    return (cleaned[:limit].rstrip(" ._") or fallback)
+    return cleaned[:limit].rstrip(" ._") or fallback
 
 
 def _extract_bvid(video: Video, media_id: str | None = None) -> str | None:

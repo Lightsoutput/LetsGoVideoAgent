@@ -206,6 +206,9 @@ export interface SkillContent {
     audience_expectations: string[];
     stable_signals: string[];
     variable_signals: string[];
+    title_patterns: string[];
+    recurring_characters: string[];
+    character_relationships: string[];
   };
   runtime_targets: Array<{
     target_id: string;
@@ -507,4 +510,97 @@ export interface SystemObservability {
     endpoint: string | null;
     depends_on: string[];
   }>;
+}
+
+export interface ScriptBrief {
+  platform: string;
+  target_duration_seconds: number;
+  goal: string;
+  audience: string;
+  tone: string;
+  format: string;
+  creativity: "conservative" | "balanced" | "creative" | "exploratory";
+  must_include: string[];
+  avoid: string[];
+  allow_web_search: boolean;
+  max_tokens: number;
+  max_cost_usd: number;
+}
+
+export interface ScriptProject {
+  id: string;
+  title: string;
+  video_title: string;
+  idea: string;
+  source_skill_id: string;
+  source_skill_version: number;
+  source_skill_name: string;
+  brief: ScriptBrief;
+  status: "brief" | "outline_ready" | "draft_ready";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ScriptDraft {
+  id: string;
+  project_id: string;
+  version: number;
+  status: "outline" | "reviewed" | "needs_attention";
+  outline: Array<{
+    index: number;
+    title: string;
+    purpose: string;
+    estimated_seconds: number;
+    key_points: string[];
+    user_note: string;
+  }>;
+  blocks: Array<{
+    index: number;
+    outline_section_index?: number;
+    title: string;
+    purpose: string;
+    start_seconds: number;
+    end_seconds: number;
+    narration_or_dialogue: string;
+    visual_direction: string;
+    shot_type: string;
+    camera_movement: string;
+    on_screen_text: string;
+    content_flag: "creative" | "sourced" | "verify";
+  }>;
+  validation: {
+    overall_score: number;
+    goal_coverage: number;
+    skill_alignment: number;
+    factuality: number;
+    shootability: number;
+    originality: number;
+    duration_fit: number;
+    passed: boolean;
+    hard_errors: string[];
+    warnings: string[];
+    strengths: string[];
+  } | null;
+  change_summary: string;
+  overall_note: string;
+  trace_id: string;
+  usage: ModelUsage;
+  created_at: string;
+}
+
+export interface ScriptWorkspace {
+  project: ScriptProject;
+  drafts: ScriptDraft[];
+  agents: Array<{
+    id: string;
+    number: string;
+    name: string;
+    role: string;
+    avatar: string;
+    status: string;
+    progress: number;
+    message: string;
+    model: string | null;
+  }>;
+  recent_logs: TraceEvent[];
 }

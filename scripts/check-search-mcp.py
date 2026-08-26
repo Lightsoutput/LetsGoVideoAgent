@@ -11,7 +11,9 @@ from lets_go_video_agent.infrastructure.search.mcp_search_client import McpSearc
 async def main() -> int:
     endpoint = os.getenv("SEARCH_MCP_URL", "http://127.0.0.1:8090/mcp")
     client = McpSearchClient(url=endpoint)
-    return 0 if await client.health() else 1
+    healthy = await client.health()
+    print("ready" if healthy else "unavailable")
+    return 0 if healthy else 1
 
 
 if __name__ == "__main__":
